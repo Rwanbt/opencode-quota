@@ -13,7 +13,7 @@
  * refresh is reported as `invalid`.
  */
 
-import { readCredentialRows } from "./opencode-auth.js";
+import { type CredentialRow, readCredentialRows } from "./opencode-auth.js";
 
 export const OPENCODE_CONSOLE_BASE_URL = "https://opencode.ai/console";
 export const OPENCODE_CONSOLE_INTEGRATION_ID = "opencode";
@@ -40,7 +40,13 @@ export async function resolveOpenCodeConsoleAuth(params?: {
 }): Promise<OpenCodeConsoleAuthState> {
   // Only the active Console login counts, the way OpenCode itself picks it.
   const rows = await readCredentialRows([OPENCODE_CONSOLE_INTEGRATION_ID], { firstOnly: true });
-  const row = rows[0];
+  return consoleAuthFromRow(rows[0], params);
+}
+
+export function consoleAuthFromRow(
+  row: CredentialRow | undefined,
+  params?: { nowMs?: number },
+): OpenCodeConsoleAuthState {
   if (!row) return { state: "none" };
   if (row.resolveError !== undefined) return { state: "invalid", error: row.resolveError };
 

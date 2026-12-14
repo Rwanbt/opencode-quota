@@ -27,6 +27,7 @@ import {
 import { resolveNanoGptApiKey } from "../lib/nanogpt-config.js";
 import { resolveOllamaCloudApiKey } from "../lib/ollama-cloud-config.js";
 import { resolveOpenAIAuthIdentity } from "../lib/openai.js";
+import { readCredentialRows as readGoRows } from "../lib/opencode-auth.js";
 import { consoleBaseUrl, resolveOpenCodeConsoleAuth } from "../lib/opencode-console-auth.js";
 import {
   DEFAULT_OPENCODE_GO_AUTH_CACHE_MAX_AGE_MS,
@@ -225,6 +226,23 @@ export const PROVIDER_CACHE_POLICIES = {
     return resolved.state === "configured" ? { credential: resolved.config.cookie } : null;
   }),
   "opencode-go": resolvedCredentialPolicy("opencode-go", async () => {
+    // Bind the combined snapshot to all connections, including the selected login.
+    const rows = await readGoRows(["opencode-go", "opencode"]);
+    if (rows.some((row) => row.value.type === "oauth") || rows.length > 1) {
+      return {
+        credential: JSON.stringify(
+          rows.map((row) => [
+            row.id,
+            row.active,
+            row.value.type,
+            row.value.accountID,
+            row.value.orgID,
+            row.value.server,
+            row.value.type === "oauth" ? (row.value.accountID ?? row.value.access) : row.value.key,
+          ]),
+        ),
+      };
+    }
     const resolved = await resolveOpenCodeGoAuthCached({
       maxAgeMs: DEFAULT_OPENCODE_GO_AUTH_CACHE_MAX_AGE_MS,
     });

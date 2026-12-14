@@ -14,7 +14,11 @@ import {
   scrubCredentialErrorText,
   selectConnectionCredentialRows,
 } from "../lib/opencode-auth.js";
-import { consoleBaseUrl, resolveOpenCodeConsoleAuth } from "../lib/opencode-console-auth.js";
+import {
+  consoleAuthFromRow,
+  consoleBaseUrl,
+  resolveOpenCodeConsoleAuth,
+} from "../lib/opencode-console-auth.js";
 import { queryOpenCodeGoConsoleStatus, queryOpenCodeGoQuota } from "../lib/opencode-go.js";
 import {
   DEFAULT_OPENCODE_GO_AUTH_CACHE_MAX_AGE_MS,
@@ -102,6 +106,45 @@ function buildOpenCodeGoEntries(
   return entries;
 }
 
+async function fetchGoAccounts(
+  ctx: QuotaProviderContext,
+  rows: Awaited<ReturnType<typeof readCredentialRows>>,
+): Promise<QuotaProviderResult> {
+  const windows = ctx.config.opencodeGoWindows ?? OPENCODE_GO_WINDOW_ORDER;
+  const entries: QuotaToastEntry[] = [];
+  const errors: QuotaProviderResult["errors"] = [];
+  const seen = new Set<string>();
+  const options = { requestTimeoutMs: ctx.config.requestTimeoutMs };
+  for (const row of rows.sort((a, b) => Number(b.active) - Number(a.active))) {
+    const group = OPENCODE_GO_PROVIDER_LABEL + " " + (seen.size + 1);
+    let result: OpenCodeGoResult;
+    if (row.value.type === "oauth") {
+      if (row.integrationId !== "opencode") continue;
+      const auth = consoleAuthFromRow(row);
+      if (auth.state !== "configured") {
+        errors.push({ label: group, message: "Console sign-in unavailable" });
+        continue;
+      }
+      const login = auth.credential;
+      const key = JSON.stringify([consoleBaseUrl(login), login.orgId, login.accountId ?? row.id]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result = await queryOpenCodeGoConsoleStatus(login, options);
+    } else {
+      const auth = resolveOpenCodeGoAuth({ [row.integrationId]: credentialRowAuthEntry(row) });
+      if (auth.state !== "configured") continue;
+      const key = fingerprintCredential(auth.apiKey);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result = await queryOpenCodeGoQuota(auth.apiKey, options);
+    }
+    if (result.success) entries.push(...buildOpenCodeGoEntries(result, windows, group, row.id));
+    else if (!result.notSubscribed)
+      errors.push({ label: group, message: result.error, retryable: result.retryable });
+  }
+  return attemptedResult(entries, errors);
+}
+
 export const opencodeGoProvider: QuotaProvider = {
   id: "opencode-go",
 
@@ -133,6 +176,15 @@ export const opencodeGoProvider: QuotaProvider = {
   async fetch(ctx: QuotaProviderContext): Promise<QuotaProviderResult> {
     const windows = ctx.config.opencodeGoWindows ?? OPENCODE_GO_WINDOW_ORDER;
     const consoleAuth = await resolveOpenCodeConsoleAuth();
+    if (consoleAuth.state !== "none") {
+      const rows = await readCredentialRows(OPENCODE_GO_CREDENTIAL_INTEGRATION_IDS);
+      if (
+        rows.length > 1 &&
+        rows.some((row) => row.integrationId === "opencode" && row.value.type === "oauth")
+      ) {
+        return fetchGoAccounts(ctx, rows);
+      }
+    }
 
     if (consoleAuth.state === "configured") {
       const consoleResult = await queryOpenCodeGoConsoleStatus(consoleAuth.credential, {
@@ -254,17 +306,21 @@ async function fetchOpenCodeGoLegacy(
   }
 
   if (diagnostics.source === "opencode.db") {
-    // `opencode` is a legacy alias of the `opencode-go` integration in the
-    // credential database (see resolveOpenCodeGoAuth). Alias rows must not
-    // become additional connections: prefer native rows and collapse rows
-    // holding the same credential (e.g. Zen + Go sharing a workspace key).
-    // Console OAuth credentials cannot authorize this API and are skipped.
+    // A key can be selected while a second Console login is also stored.
+    const allRows = await readCredentialRows(OPENCODE_GO_CREDENTIAL_INTEGRATION_IDS);
+    if (
+      allRows.length > 1 &&
+      allRows.some((row) => row.integrationId === "opencode" && row.value.type === "oauth")
+    ) {
+      return fetchGoAccounts(ctx, allRows);
+    }
     const credentialRows = selectConnectionCredentialRows(
-      (await readCredentialRows(OPENCODE_GO_CREDENTIAL_INTEGRATION_IDS, { methods: ["key"] }))
+      allRows
         .filter((row) => OPENCODE_GO_CREDENTIAL_INTEGRATION_IDS.includes(row.integrationId))
         .filter((row) => row.value.type !== "oauth"),
       "opencode-go",
     );
+    credentialRows.sort((a, b) => Number(b.active) - Number(a.active));
     const rowNames = formatCredentialDisplayNames(
       OPENCODE_GO_PROVIDER_LABEL,
       credentialRows.map((row) => ({ row, fallbackName: OPENCODE_GO_PROVIDER_LABEL })),

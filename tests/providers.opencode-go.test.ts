@@ -141,6 +141,25 @@ describe("opencode-go provider", () => {
     });
   }
 
+  it("keeps both Go Console accounts, with the selected account first and no duplicate workspaces", async () => {
+    const { readCredentialRows } = await import("../src/lib/opencode-auth.js");
+    consoleConfigured();
+    consoleSuccess();
+    consoleSuccess();
+    vi.mocked(readCredentialRows).mockResolvedValueOnce(
+      ["one", "two", "one"].map((id, i) => ({
+        id: "connection-" + i,
+        label: "",
+        integrationId: "opencode",
+        active: i === 1,
+        value: { type: "oauth", access: "test", metadata: { accountID: id, orgID: "org" } },
+      })),
+    );
+    const out = await runFetch(["weekly"]);
+    expect(mocks.queryOpenCodeGoConsoleStatus).toHaveBeenCalledTimes(2);
+    expect(out.entries.map((e) => e.accounting.sourceId)).toEqual(["connection-1", "connection-0"]);
+  });
+
   it("reads Go windows from the console API when a console credential exists", async () => {
     consoleConfigured();
     consoleSuccess();

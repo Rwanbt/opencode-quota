@@ -1,0 +1,6 @@
+id = "opencode-quota"
+name = "OpenCode Quota"
+version = "0.2.0"
+contract = "1.16"
+entry = "init.js"
+description = "Quotas des abonnements et coût de session dans l’en-tête Rune."

@@ -67,6 +67,28 @@ describe("GUI quota snapshot projection", () => {
     expect(JSON.stringify(toGuiQuotaSnapshot(input))).not.toMatch(/SECRET|private/);
   });
 
+  it("separates provider accounts without exposing their identities", () => {
+    const entries = ["secret-a", "secret-a", "secret-b"].map((sourceId) => ({
+      name: "private",
+      sourceId,
+      renderType: "percent" as const,
+      percentRemaining: 40,
+      authority: "provider_reported" as const,
+      resultType: "quota" as const,
+      acquisitionMethod: "remote_api" as const,
+      ownership: "maintained" as const,
+    }));
+    const result = toGuiQuotaSnapshot({
+      version: 2,
+      exportedAt: 100,
+      cacheAgeSeconds: 0,
+      fromCache: true,
+      providers: { go: { status: "ok", entries, fetchedAt: 100 } },
+    });
+    expect(result.providers.go.windows.map((w) => w.account)).toEqual([1, 1, 2]);
+    expect(JSON.stringify(result)).not.toMatch(/secret|private/);
+  });
+
   it("preserves unavailable status and excludes invalid percentage bars", () => {
     const entry = {
       name: "unknown",

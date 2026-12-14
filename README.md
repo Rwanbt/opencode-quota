@@ -20,6 +20,47 @@
 
 ---
 
+## OpenCode Rune · v0.2.0
+
+Click **Quota** next to Context in a session header to open the **Quotas** side panel.
+The ring shows the highest consumption across the selected account's time windows.
+Separate accounts have numbered rows. Connections without a measurable quota appear
+below the meters and do not count as subscriptions.
+
+| Dark theme | Light theme |
+| --- | --- |
+| [![Rune quota panel in dark mode](images/rune-quota-dark.png)](images/rune-quota-dark.png) | [![Rune quota panel in light mode](images/rune-quota-light.png)](images/rune-quota-light.png) |
+
+*Demo only: both screenshots use synthetic accounts, percentages, reset times and session costs.*
+
+### Install the Rune extension
+
+Use the server plugin **from this checkout** for the multi-account snapshot.
+The upstream npm package alone does not install this Rune extension.
+
+1. Run `pnpm install --frozen-lockfile` and `pnpm build` in the repository.
+2. Add the absolute path of this checkout to `plugins` in OpenCode's
+   `opencode.jsonc`, replacing any previous quota plugin entry.
+3. Enable [background quota refresh](docs/readme/gui-integration.md#p1-opt-in-background-warming-for-desktopweb).
+4. Copy the entire `rune/opencode-quota` directory into Rune's user plugins
+   directory. On Linux, run these commands from the repository root:
+
+   ```sh
+   target="${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode/plugins"
+   mkdir -p "$target"
+   cp -R rune/opencode-quota "$target/"
+   ```
+
+5. Open Rune, enable **OpenCode Quota** when prompted, then open a session.
+   The extension requires Rune plugin contract 1.16 or later. Its interface is in French.
+
+Connect each subscription in OpenCode. The panel reads the server's cached
+quotas; **Relire** rereads that cache without contacting providers directly.
+The server sends account numbers instead of login names or credential IDs.
+Availability depends on each provider's quota API.
+
+---
+
 ## Quick start
 
 ```bash

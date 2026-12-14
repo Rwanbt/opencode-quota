@@ -2,6 +2,8 @@ import type { QuotaExport } from "./quota-export-types.js";
 
 /** A cache-only, presentation-safe percentage window. No account names or raw provider data. */
 export type GuiQuotaWindow = {
+  /** Per-provider ordinal only; never export the underlying connection id. */
+  account?: number;
   window?: string;
   percentRemaining: number;
   resetAt?: number;
@@ -34,9 +36,17 @@ export function toGuiQuotaSnapshot(source: QuotaExport): GuiQuotaSnapshot {
   for (const [id, provider] of Object.entries(source.providers)) {
     const windows: GuiQuotaWindow[] = [];
     if (provider.status === "ok" || provider.status === "partial") {
+      const accounts = new Map<string, number>();
+      for (const entry of provider.entries) {
+        if (entry.renderType === "percent" && Number.isFinite(entry.percentRemaining)) {
+          const key = entry.sourceId ?? "";
+          if (!accounts.has(key)) accounts.set(key, accounts.size + 1);
+        }
+      }
       for (const entry of provider.entries) {
         if (entry.renderType !== "percent" || !Number.isFinite(entry.percentRemaining)) continue;
         windows.push({
+          ...(accounts.size > 1 ? { account: accounts.get(entry.sourceId ?? "") } : {}),
           ...(entry.window ? { window: entry.window } : {}),
           percentRemaining: Math.max(0, Math.min(100, entry.percentRemaining)),
           ...(entry.resetAt !== undefined && Number.isFinite(entry.resetAt) && entry.resetAt > 0
