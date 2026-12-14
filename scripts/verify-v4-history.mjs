@@ -29,6 +29,8 @@ function isWithin(file, directory) {
 }
 
 const publicImageFiles = new Set([
+  "images/rune-quota-dark.png",
+  "images/rune-quota-light.png",
   "images/opencode-quota-logo-dark.svg",
   "images/opencode-quota-logo-light.svg",
   "images/opencode-quota_opencode-quota-sidebar.webp",
