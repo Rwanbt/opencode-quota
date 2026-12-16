@@ -7,3 +7,11 @@ blockExoticSubdeps: true
 minimumReleaseAge: 1440
 minimumReleaseAgeIgnoreMissingTime: false
 minimumReleaseAgeStrict: true
+overrides:
+  cross-spawn@7.0.6: 7.1.2
+  ws@8.21.3: 8.23.2
+  undici@6.28.1: 6.29.2
+  zod@4.1.8: 4.6.7
+  tar@7.5.22: 8.1.8
+  vite@7.3.2: 7.3.8
+  "@babel/core@7.28.0": 7.29.19
