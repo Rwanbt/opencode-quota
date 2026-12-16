@@ -1,5 +1,5 @@
-import { homedir } from "os";
-import { join } from "path";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/lib/opencode-runtime-paths.js", () => ({
@@ -35,8 +35,8 @@ describe("api-key-resolver", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
 
-    const { existsSync } = await import("fs");
-    const { readFile } = await import("fs/promises");
+    const { existsSync } = await import("node:fs");
+    const { readFile } = await import("node:fs/promises");
     (existsSync as any).mockReset().mockReturnValue(false);
     (readFile as any).mockReset();
   });
@@ -47,8 +47,8 @@ describe("api-key-resolver", () => {
   });
 
   it("keeps environment first, trusted JSONC before JSON, and opencode.db last", async () => {
-    const { existsSync } = await import("fs");
-    const { readFile } = await import("fs/promises");
+    const { existsSync } = await import("node:fs");
+    const { readFile } = await import("node:fs/promises");
     const trustedJsoncPath = join(homedir(), ".config", "opencode", "opencode.jsonc");
     const readAuth = vi.fn().mockResolvedValue({ apiKey: "auth-key" });
     const config = {
@@ -102,8 +102,8 @@ describe("api-key-resolver", () => {
   });
 
   it("defaults secret-bearing config resolution to trusted global paths only", async () => {
-    const { existsSync } = await import("fs");
-    const { readFile } = await import("fs/promises");
+    const { existsSync } = await import("node:fs");
+    const { readFile } = await import("node:fs/promises");
 
     (existsSync as any).mockImplementation(
       (path: string) => path === workspaceJsonPath || path === trustedJsonPath,
@@ -139,7 +139,7 @@ describe("api-key-resolver", () => {
   });
 
   it("defaults checked-path diagnostics to trusted global paths only", async () => {
-    const { existsSync } = await import("fs");
+    const { existsSync } = await import("node:fs");
 
     (existsSync as any).mockImplementation(
       (path: string) => path === workspaceJsonPath || path === trustedJsonPath,

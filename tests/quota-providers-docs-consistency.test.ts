@@ -1,4 +1,4 @@
-import { readFileSync } from "fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { validateQuotaProviders } from "../src/lib/quota-providers.js";

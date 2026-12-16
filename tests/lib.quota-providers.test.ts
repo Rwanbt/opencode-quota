@@ -118,10 +118,10 @@ describe("quotaProviders schema", () => {
   });
 
   it("enforces stable id grammar, length, and reserved provider collisions", () => {
-    const validId = "a" + "b".repeat(63);
+    const validId = `a${"b".repeat(63)}`;
     expect(validateQuotaProviders([quotaProvider({ id: validId })]).issues).toEqual([]);
 
-    for (const id of ["Uppercase", "bad_id", "1leading", "a" + "b".repeat(64)]) {
+    for (const id of ["Uppercase", "bad_id", "1leading", `a${"b".repeat(64)}`]) {
       expect(validateQuotaProviders([quotaProvider({ id })]).issues[0]?.key).toBe(
         "quotaProviders[0].id",
       );
@@ -166,12 +166,12 @@ describe("quotaProviders schema", () => {
   });
 
   it("enforces the exact apiKeyEnv grammar and 128-character limit", () => {
-    const maxLengthName = "A" + "B".repeat(127);
+    const maxLengthName = `A${"B".repeat(127)}`;
     expect(validateQuotaProviders([quotaProvider({ apiKeyEnv: maxLengthName })]).issues).toEqual(
       [],
     );
 
-    for (const apiKeyEnv of ["lowercase_key", "A" + "B".repeat(128)]) {
+    for (const apiKeyEnv of ["lowercase_key", `A${"B".repeat(128)}`]) {
       expect(validateQuotaProviders([quotaProvider({ apiKeyEnv })]).issues[0]?.key).toBe(
         "quotaProviders[0].apiKeyEnv",
       );
@@ -377,7 +377,7 @@ describe("quotaProviders schema", () => {
       localQuotaProvider({
         providerId: "private-gateway",
         pricingModelMap: {
-          [sourceModel]: pricedTargetProvider + "/" + pricedTargetModel,
+          [sourceModel]: `${pricedTargetProvider}/${pricedTargetModel}`,
         },
       }),
     ]);

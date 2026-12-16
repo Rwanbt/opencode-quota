@@ -1,6 +1,6 @@
-import { existsSync } from "fs";
-import { readFile } from "fs/promises";
-import { join } from "path";
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 
 import type { ConfigFileFormat } from "./config-file-utils.js";
 import { parseJsonOrJsonc } from "./jsonc.js";

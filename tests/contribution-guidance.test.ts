@@ -7,7 +7,7 @@ function read(path: string): string {
 }
 
 function headingIndex(document: string, heading: string): number {
-  const index = document.split("\n").findIndex((line) => line === `## ${heading}`);
+  const index = document.split("\n").indexOf(`## ${heading}`);
   expect(index).toBeGreaterThanOrEqual(0);
   return index;
 }

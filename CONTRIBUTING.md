@@ -27,6 +27,10 @@ Run `pnpm verify` before opening a PR. It runs lint and formatting, typecheck, b
 
 For quick iteration: `pnpm run test:watch`.
 
+Lint policy: non-null assertions document invariants already proven by validation.
+Test files may use `any` for partial fixtures and mocks, and may opt out of
+optional-chain and template-literal style rules; production code keeps them on.
+
 ## Rules the code must keep
 
 - **No AI calls.** Never send a request to an AI model to produce anything the plugin shows (quota rows, toasts, command output); it would spend the user's tokens. Calling a provider's quota or billing API is fine.

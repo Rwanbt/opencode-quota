@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDisplayName, queryGoogleAgyQuota } from "../src/lib/google-agy";
+import { formatDisplayName } from "../src/lib/google-agy";
 
 describe("google-agy extra logic", () => {
   describe("formatDisplayName", () => {

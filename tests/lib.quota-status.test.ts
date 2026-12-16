@@ -451,12 +451,6 @@ describe("buildQuotaStatusReport", () => {
       overrides as any,
     );
 
-  const buildZaiStatusReport = (overrides: Record<string, unknown> = {}) =>
-    buildProviderStatusReport("zai", overrides as any);
-
-  const buildZhipuStatusReport = (overrides: Record<string, unknown> = {}) =>
-    buildProviderStatusReport("zhipu", overrides as any);
-
   const buildOpenCodeGoStatusReport = (overrides: Record<string, unknown> = {}) =>
     buildProviderStatusReport("opencode-go", {
       providerAvailability: [makeProviderAvailability("opencode-go", { available: false })],

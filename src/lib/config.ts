@@ -7,8 +7,8 @@
  * - SDK config is used only as a fallback when no file-backed config exists.
  */
 
-import { existsSync } from "fs";
-import { join } from "path";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { isResetTimeDecimals } from "./format-utils.js";
 import {
   buildOpenCodeConfigCandidates,
@@ -1477,7 +1477,9 @@ export async function loadConfig(
 
       // OpenCode config schema is strict; plugin-specific config must live under
       // experimental.* to avoid "unrecognized key" validation errors.
-      const quotaToastConfig = (response.data as any)?.experimental?.quotaToast;
+      const quotaToastConfig = (
+        response.data as { experimental?: { quotaToast?: unknown } } | undefined
+      )?.experimental?.quotaToast;
 
       if (isPlainObject(quotaToastConfig)) {
         const config = cloneDefaultConfig();

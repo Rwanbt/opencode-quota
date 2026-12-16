@@ -120,7 +120,7 @@ describe("guided provider add command", () => {
       },
     });
     expect(prompts.log.info).toHaveBeenCalledWith(
-      "Preview: /trusted/opencode.jsonc\n\n" + plan.updated,
+      `Preview: /trusted/opencode.jsonc\n\n${plan.updated}`,
     );
     expect(mockedApplyProviderAddPlan).toHaveBeenCalledWith(plan);
   });
@@ -195,7 +195,7 @@ describe("guided provider add command", () => {
 
     expect(code).toBe(0);
     expect(prompts.log.info).toHaveBeenCalledWith(
-      "Preview: /trusted/opencode.jsonc\n\n" + plan.updated,
+      `Preview: /trusted/opencode.jsonc\n\n${plan.updated}`,
     );
     expect(mockedApplyProviderAddPlan).not.toHaveBeenCalled();
     expect(prompts.outro).toHaveBeenCalledWith("Preview complete; no files were written.");

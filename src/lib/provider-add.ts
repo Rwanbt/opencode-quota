@@ -61,7 +61,7 @@ function ensureObject(parent: JsonObject, key: string, path: string): JsonObject
     parent[key] = child;
     return child;
   }
-  if (!isPlainObject(parent[key])) throw new Error(path + " must be an object");
+  if (!isPlainObject(parent[key])) throw new Error(`${path} must be an object`);
   return parent[key];
 }
 
@@ -149,7 +149,7 @@ function sidecarManagedComments(
 export async function planProviderAdd(options: ProviderAddOptions): Promise<ProviderAddPlan> {
   const single = validateQuotaProviders([options.definition]);
   if (!single.value) {
-    throw new Error(single.issues.map((issue) => issue.key + ": " + issue.message).join("\n"));
+    throw new Error(single.issues.map((issue) => `${issue.key}: ${issue.message}`).join("\n"));
   }
   const definition = single.value[0]!;
   const configDir = options.configDir ?? getOpencodeRuntimeDirs().configDir;
@@ -174,7 +174,7 @@ export async function planProviderAdd(options: ProviderAddOptions): Promise<Prov
     }
   }
   if (!selectedSidecar && malformedSidecarPath) {
-    throw new Error("Cannot parse existing quota sidecar: " + malformedSidecarPath);
+    throw new Error(`Cannot parse existing quota sidecar: ${malformedSidecarPath}`);
   }
 
   const hostTarget = resolveEditableConfigPath({
@@ -234,7 +234,7 @@ export async function planProviderAdd(options: ProviderAddOptions): Promise<Prov
 
   const combined = validateQuotaProviders(definitions);
   if (!combined.value) {
-    throw new Error(combined.issues.map((issue) => issue.key + ": " + issue.message).join("\n"));
+    throw new Error(combined.issues.map((issue) => `${issue.key}: ${issue.message}`).join("\n"));
   }
   const canonicalDefinitions = combined.value;
   quotaToast.quotaProviders = canonicalDefinitions.map(toPublicDefinition);

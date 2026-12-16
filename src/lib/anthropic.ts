@@ -8,12 +8,12 @@
  * Keychain first, then the local credentials file).
  */
 
-import { execFile } from "child_process";
-import { createHash } from "crypto";
-import { existsSync } from "fs";
-import { readFile } from "fs/promises";
-import { homedir } from "os";
-import { join } from "path";
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
 
 import { resolveAnthropicOAuthCached } from "./anthropic-auth.js";
 import { sanitizeDisplaySnippet, sanitizeDisplayText } from "./display-sanitize.js";
@@ -263,7 +263,7 @@ export function buildClaudeCommandInvocation(
     shouldBridgeClaudeCommandThroughWindowsShell(resolvedBinaryPath)
   ) {
     return {
-      file: runtime.comspec?.trim() || process.env["ComSpec"]?.trim() || "cmd.exe",
+      file: runtime.comspec?.trim() || process.env.ComSpec?.trim() || "cmd.exe",
       args: ["/d", "/s", "/c", [resolvedBinaryPath, ...args].map(quoteWindowsCmdArg).join(" ")],
       display,
     };
@@ -320,13 +320,13 @@ function normalizeUsagePercent(value: unknown): number | undefined {
 
 function getWindowUsedPercent(window: Record<string, unknown>): number | undefined {
   const candidates = [
-    window["utilization"],
-    window["used_percentage"],
-    window["usedPercentage"],
-    window["used_percent"],
-    window["usedPercent"],
-    window["percent_used"],
-    window["percentUsed"],
+    window.utilization,
+    window.used_percentage,
+    window.usedPercentage,
+    window.used_percent,
+    window.usedPercent,
+    window.percent_used,
+    window.percentUsed,
   ];
 
   for (const candidate of candidates) {
@@ -341,7 +341,7 @@ function getWindowUsedPercent(window: Record<string, unknown>): number | undefin
 
 function getWindowResetTimeIso(window: Record<string, unknown>): string | undefined {
   return normalizeResetTimeIso(
-    window["resets_at"] ?? window["resetsAt"] ?? window["reset_at"] ?? window["resetAt"],
+    window.resets_at ?? window.resetsAt ?? window.reset_at ?? window.resetAt,
   );
 }
 
@@ -366,11 +366,11 @@ function parseQuotaWindow(
 
 function parseExtraUsageQuota(extraUsage: unknown): { percentRemaining: number } | undefined {
   const record = asRecord(extraUsage);
-  if (!record || record["is_enabled"] !== true) {
+  if (!record || record.is_enabled !== true) {
     return undefined;
   }
 
-  const used = record["utilization"];
+  const used = record.utilization;
   if (typeof used !== "number" || !Number.isFinite(used) || used < 0 || used > 100) {
     return undefined;
   }
@@ -386,12 +386,12 @@ function getUsageRoots(data: unknown): Record<string, unknown>[] {
 
   const candidates = [
     root,
-    asRecord(root["quota"]),
-    asRecord(root["usage"]),
-    asRecord(root["rate_limits"]),
-    asRecord(root["rateLimits"]),
-    asRecord(root["oauth_usage"]),
-    asRecord(root["oauthUsage"]),
+    asRecord(root.quota),
+    asRecord(root.usage),
+    asRecord(root.rate_limits),
+    asRecord(root.rateLimits),
+    asRecord(root.oauth_usage),
+    asRecord(root.oauthUsage),
   ];
 
   const seen = new Set<Record<string, unknown>>();
@@ -417,20 +417,20 @@ function parseFableWeeklyWindow(
 
   for (const value of limits) {
     const limit = asRecord(value);
-    if (!limit || limit["kind"] !== "weekly_scoped") {
+    if (!limit || limit.kind !== "weekly_scoped") {
       continue;
     }
 
-    const scope = asRecord(limit["scope"]);
-    const model = asRecord(scope?.["model"]);
-    const displayName = model?.["display_name"];
+    const scope = asRecord(limit.scope);
+    const model = asRecord(scope?.model);
+    const displayName = model?.display_name;
     if (displayName !== "Fable") {
       continue;
     }
 
     const window = parseQuotaWindow({
-      utilization: limit["percent"],
-      resets_at: limit["resets_at"],
+      utilization: limit.percent,
+      resets_at: limit.resets_at,
     });
     if (window) {
       return window;
@@ -445,15 +445,15 @@ function parseUsageResponse(
   options: AnthropicUsageParseOptions = {},
 ): AnthropicQuotaResult | null {
   for (const root of getUsageRoots(data)) {
-    const fiveHour = parseQuotaWindow(root["five_hour"] ?? root["fiveHour"]);
-    const sevenDay = parseQuotaWindow(root["seven_day"] ?? root["sevenDay"]);
+    const fiveHour = parseQuotaWindow(root.five_hour ?? root.fiveHour);
+    const sevenDay = parseQuotaWindow(root.seven_day ?? root.sevenDay);
 
     if (!fiveHour || !sevenDay) {
       continue;
     }
 
     const extraUsage = options.includeExtraUsage
-      ? parseExtraUsageQuota(root["extra_usage"])
+      ? parseExtraUsageQuota(root.extra_usage)
       : undefined;
 
     return {
@@ -469,15 +469,15 @@ function parseUsageResponse(
 
 function parseOAuthUsageResponse(data: unknown): AnthropicQuotaResult | null {
   for (const root of getUsageRoots(data)) {
-    const fiveHour = parseQuotaWindow(root["five_hour"] ?? root["fiveHour"]);
-    const sevenDay = parseQuotaWindow(root["seven_day"] ?? root["sevenDay"]);
+    const fiveHour = parseQuotaWindow(root.five_hour ?? root.fiveHour);
+    const sevenDay = parseQuotaWindow(root.seven_day ?? root.sevenDay);
 
     if (!fiveHour || !sevenDay) {
       continue;
     }
 
-    const extraUsage = parseExtraUsageQuota(root["extra_usage"]);
-    const fableWeekly = parseFableWeeklyWindow(root["limits"]);
+    const extraUsage = parseExtraUsageQuota(root.extra_usage);
+    const fableWeekly = parseFableWeeklyWindow(root.limits);
     return {
       success: true,
       five_hour: fiveHour,
@@ -524,7 +524,7 @@ function extractClaudeCredentialsAccessToken(data: unknown): string {
     return "";
   }
 
-  for (const candidate of [asRecord(root["claudeAiOauth"]), asRecord(root["oauth"]), root]) {
+  for (const candidate of [asRecord(root.claudeAiOauth), asRecord(root.oauth), root]) {
     if (!candidate) {
       continue;
     }
@@ -963,26 +963,22 @@ function extractAuthBoolean(data: unknown): boolean | undefined {
     return undefined;
   }
 
-  for (const candidate of [
-    record["authenticated"],
-    record["isAuthenticated"],
-    record["loggedIn"],
-  ]) {
+  for (const candidate of [record.authenticated, record.isAuthenticated, record.loggedIn]) {
     if (typeof candidate === "boolean") {
       return candidate;
     }
   }
 
-  const authRecord = asRecord(record["auth"]);
+  const authRecord = asRecord(record.auth);
   if (authRecord) {
-    for (const candidate of [authRecord["authenticated"], authRecord["loggedIn"]]) {
+    for (const candidate of [authRecord.authenticated, authRecord.loggedIn]) {
       if (typeof candidate === "boolean") {
         return candidate;
       }
     }
   }
 
-  const status = record["status"];
+  const status = record.status;
   if (typeof status === "string") {
     const normalized = status.trim().toLowerCase();
     if (normalized === "authenticated") {

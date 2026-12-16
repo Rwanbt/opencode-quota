@@ -39,7 +39,7 @@ describe("OpenCode JSON/JSONC config editor", () => {
         },
       },
     };
-    writeFileSync(jsonPath, JSON.stringify(original, null, 2) + "\n", "utf8");
+    writeFileSync(jsonPath, `${JSON.stringify(original, null, 2)}\n`, "utf8");
 
     const target = resolveEditableConfigPath({
       dir,

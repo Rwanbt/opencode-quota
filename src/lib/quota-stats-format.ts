@@ -1,6 +1,6 @@
 import { abbreviateDisplayedModelName } from "./format-utils.js";
 import type { WidthMode } from "./markdown-table.js";
-import type { AggregateResult, SessionTreeNode, TokenBuckets } from "./quota-stats.js";
+import type { AggregateResult, SessionTreeNode } from "./quota-stats.js";
 import {
   commandHeading,
   type ReportDocument,
@@ -164,7 +164,7 @@ function truncateTitle(title: string | undefined): string {
   const trimmed = title.trim();
   if (trimmed.length <= 23) return trimmed;
   // first 10 + ellipsis + last 10
-  return trimmed.slice(0, 10) + "…" + trimmed.slice(-10);
+  return `${trimmed.slice(0, 10)}…${trimmed.slice(-10)}`;
 }
 
 type QuotaStatsReportParams = {

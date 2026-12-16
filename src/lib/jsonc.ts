@@ -13,7 +13,7 @@ const { parse, stringify } = commentJson;
  * values and comment text. Since `parse` never needed the help, the pre-pass
  * could only ever do harm.
  */
-export function parseJsonOrJsonc(content: string, isJsonc: boolean): unknown {
+export function parseJsonOrJsonc(content: string, _isJsonc: boolean): unknown {
   return parse(content);
 }
 

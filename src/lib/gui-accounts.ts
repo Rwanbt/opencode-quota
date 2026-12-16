@@ -155,7 +155,7 @@ export async function discoverGuiAccounts(
             : "";
       const item: Account = {
         integration: info.id,
-        name: suffix ? title + " · " + suffix : title,
+        name: suffix ? `${title} · ${suffix}` : title,
         providers: [...new Set([info.id, ...linked.map((m) => m.id)])],
         active:
           c === active ||
@@ -205,7 +205,7 @@ export function namePanel(snapshot: GuiQuotaSnapshot, cached: QuotaExport, accou
         w.display = { name: match.name, providers: match.providers, active: match.active };
       } else {
         w.display = {
-          name: getQuotaProviderDisplayLabel(id) + (w.account ? " · " + w.account : ""),
+          name: getQuotaProviderDisplayLabel(id) + (w.account ? ` · ${w.account}` : ""),
           providers: [id, ...getQuotaProviderRuntimeIds(id)],
           active: true,
         };

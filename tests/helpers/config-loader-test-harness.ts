@@ -1,6 +1,6 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
-import { tmpdir } from "os";
-import { join } from "path";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import type { OpencodeRuntimeDirs } from "../../src/lib/opencode-runtime-paths.js";
 
@@ -88,11 +88,11 @@ export function createConfigLoaderEnv(
 }
 
 export function quotaConfigSource(dir: string): string {
-  return join(dir, "opencode.json") + " (experimental.quotaToast)";
+  return `${join(dir, "opencode.json")} (experimental.quotaToast)`;
 }
 
 export function quotaSidecarConfigSource(dir: string): string {
-  return join(dir, "opencode-quota", "quota-toast.json") + " (opencode-quota/quota-toast.json)";
+  return `${join(dir, "opencode-quota", "quota-toast.json")} (opencode-quota/quota-toast.json)`;
 }
 
 export function writeQuotaSidecarConfig(dir: string, quotaToast: Record<string, unknown>): string {

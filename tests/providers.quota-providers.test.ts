@@ -71,7 +71,7 @@ function remote(
     providerId,
     label: id,
     mode: "remote-api",
-    url: "https://" + id + ".example/accounting",
+    url: `https://${id}.example/accounting`,
     format: "quota-v1",
     ...(modelIds ? { modelIds } : {}),
   };

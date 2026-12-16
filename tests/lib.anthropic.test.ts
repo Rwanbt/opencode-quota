@@ -22,10 +22,10 @@ const identityMocks = vi.hoisted(() => ({
   ),
 }));
 
+import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { execFile } from "child_process";
-import { readFile } from "fs/promises";
 import {
   buildClaudeCommandInvocation,
   clearAnthropicDiagnosticsCacheForTests,

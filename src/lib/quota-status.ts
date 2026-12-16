@@ -1,5 +1,5 @@
-import { stat } from "fs/promises";
-import { homedir } from "os";
+import { stat } from "node:fs/promises";
+import { homedir } from "node:os";
 import { getProviders } from "../providers/registry.js";
 import { interpretAccountingRow } from "./accounting-format.js";
 import {

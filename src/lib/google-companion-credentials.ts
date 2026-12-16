@@ -1,8 +1,8 @@
 import { type Dirent, readdirSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { readFile } from "fs/promises";
 
 import { getOpencodeRuntimeDirs } from "./opencode-runtime-paths.js";
 

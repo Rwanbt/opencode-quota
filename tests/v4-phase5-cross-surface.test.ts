@@ -27,7 +27,6 @@ import {
 import { createQuotaRpcBridge } from "./helpers/quota-rpc-bridge.js";
 
 const TEST_RUNTIME_ROOT = "/tmp/opencode-quota-v4-phase5-cross-surface";
-const POSIX_IDENTITY_STORAGE = process.platform !== "win32" && typeof process.getuid === "function";
 const MINIMAX_QUOTA_URL = "https://api.minimax.io/v1/api/openplatform/coding_plan/remains";
 const MINIMAX_CHINA_QUOTA_URL = "https://api.minimaxi.com/v1/token_plan/remains";
 const MINIMAX_API_KEY = "minimax-test-key";

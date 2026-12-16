@@ -150,7 +150,7 @@ async function guiIdentity(id: "anthropic" | "openai") {
   }
   if (!members.length) return null;
   return deriveResolvedAuthIdentity({
-    providerId: "gui:" + id,
+    providerId: `gui:${id}`,
     principal: { kind: "credential", value: JSON.stringify(members) },
   });
 }

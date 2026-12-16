@@ -86,7 +86,7 @@ describe("quota-state shared cache", () => {
       provider.fetch.mockResolvedValueOnce({
         attempted: true,
         entries: [],
-        errors: [{ label: "demo", message: "API error " + code }],
+        errors: [{ label: "demo", message: `API error ${code}` }],
       });
       await fetchQuotaProviderResult(params);
       expect(await readCachedProviderResult(params)).toEqual(first);
@@ -1212,7 +1212,7 @@ describe("quota-state shared cache", () => {
     await telemetry.__flushQuotaTelemetryInitializationForTests();
     const key = quotaState.buildQuotaProviderStateCacheKey(provider.id, ctx);
     const path = quotaState.getQuotaProviderStateCacheFilePath(provider.id, key);
-    const persisted = JSON.parse(await (await import("fs/promises")).readFile(path, "utf8"));
+    const persisted = JSON.parse(await (await import("node:fs/promises")).readFile(path, "utf8"));
     expect(persisted.version).toBe(3);
     expect(persisted.timestamp).toBe(1_000);
     expect(JSON.stringify(persisted)).not.toContain("telemetry");
@@ -2063,7 +2063,7 @@ describe("quota-state shared cache", () => {
     const result = await quotaState.fetchQuotaProviderResult({ provider, ctx, ttlMs: 60_000 });
     expect(result.entries[0]?.name).toBe("Fresh");
     expect(provider.fetch).toHaveBeenCalledTimes(1);
-    const replacement = JSON.parse(await (await import("fs/promises")).readFile(path, "utf8"));
+    const replacement = JSON.parse(await (await import("node:fs/promises")).readFile(path, "utf8"));
     expect(replacement.version).toBe(3);
     expect(JSON.stringify(replacement)).not.toContain("barValue");
   });
@@ -2227,7 +2227,7 @@ describe("quota-state shared cache", () => {
     });
     const key = quotaStateA.buildQuotaProviderStateCacheKey(provider.id, ctx);
     const path = quotaStateA.getQuotaProviderStateCacheFilePath(provider.id, key);
-    expect(await (await import("fs/promises")).readFile(path, "utf8")).not.toContain("\u001b");
+    expect(await (await import("node:fs/promises")).readFile(path, "utf8")).not.toContain("\u001b");
 
     vi.resetModules();
     const quotaStateB = await import("../src/lib/quota-state.js");

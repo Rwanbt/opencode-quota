@@ -1,5 +1,5 @@
-import { existsSync } from "fs";
-import { dirname, join } from "path";
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 export type ConfigFileKind = "opencode";
 export type ConfigFileFormat = "json" | "jsonc";

@@ -51,9 +51,9 @@ function cards(snapshot, provider) {
 
 function duration(seconds) {
   const m = Math.ceil(seconds / 60);
-  if (m < 60) return m + " min";
+  if (m < 60) return `${m} min`;
   const h = Math.floor(m / 60);
-  return h < 24 ? h + " h " + (m % 60) + " min" : Math.floor(h / 24) + " j " + (h % 24) + " h";
+  return h < 24 ? `${h} h ${m % 60} min` : `${Math.floor(h / 24)} j ${h % 24} h`;
 }
 
 function color(value) {
@@ -93,7 +93,7 @@ function section(card, now, width, tone) {
           px: 12,
           gap: 8,
           align: "center",
-          help: reset ? "Réinitialisation · " + reset : w.label,
+          help: reset ? `Réinitialisation · ${reset}` : w.label,
         },
         [
           ui.box({ w: 6, h: 6, radius: 3, fill: tone.dotHex }),
@@ -101,7 +101,7 @@ function section(card, now, width, tone) {
           ui.spacer(),
           ui.text(reset, micro, { color: "text-faint", noWrap: true }),
           track(w.used, tone.dotHex, bar, 3),
-          ui.text(w.used + " %", sub, { color: "text-muted", tabular: true, noWrap: true }),
+          ui.text(`${w.used} %`, sub, { color: "text-muted", tabular: true, noWrap: true }),
         ],
       ),
     );
@@ -110,14 +110,14 @@ function section(card, now, width, tone) {
   const updated = Number.isFinite(age)
     ? age < 60
       ? "À l’instant"
-      : "Il y a " + duration(age)
+      : `Il y a ${duration(age)}`
     : "Date inconnue";
   return ui.col({ w: "full", gap: 4 }, [
     ui.row({ w: "full", h: 20, align: "center", justify: "between" }, [
       ui.text(card.name, sub, { color: "text-muted", truncate: true, shrink: true }),
-      ui.text(card.used + " % utilisés", micro, { color: "text-faint" }),
+      ui.text(`${card.used} % utilisés`, micro, { color: "text-faint" }),
     ]),
-    ui.text((card.warning ? card.warning + " · " : "") + updated, micro, {
+    ui.text((card.warning ? `${card.warning} · ` : "") + updated, micro, {
       color: card.warning || age > 600 ? "status-warning" : "text-faint",
     }),
     ui.col(
@@ -142,7 +142,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
   function read(s, force = false) {
     changed.Version();
-    const key = s.serverId + "\n" + s.directory;
+    const key = `${s.serverId}\n${s.directory}`;
     if (!cache || cache.key !== key) cache = { key, next: 0 };
     const entry = cache;
     if (entry.busy || (!force && system.Now() < entry.next)) return entry;
@@ -206,9 +206,9 @@ module.exports = plugin.defineWindow((ctx) => {
       const s = sessions.Routed();
       if (!s || props.active === false || (props.sessionId && props.sessionId !== s.id)) return;
       const { entry, active, age } = state(s);
-      const key = "quota-meter-" + s.id;
-      const value = active ? active.used + " %" : entry.busy ? "…" : "—";
-      const title = active ? active.name + " · " + value + " utilisés" : "Quotas des abonnements";
+      const key = `quota-meter-${s.id}`;
+      const value = active ? `${active.used} %` : entry.busy ? "…" : "—";
+      const title = active ? `${active.name} · ${value} utilisés` : "Quotas des abonnements";
       const stale = entry.data && (entry.failed || active?.warning || age > 600);
       const children = [
         ui.progressCircle({
@@ -221,7 +221,7 @@ module.exports = plugin.defineWindow((ctx) => {
         }),
       ];
       if (!props.compact)
-        children.push(ui.text("Quota " + value, { size: 12, tabular: true, color: "text-muted" }));
+        children.push(ui.text(`Quota ${value}`, { size: 12, tabular: true, color: "text-muted" }));
       return ui.row({ align: "center" }, [
         ui.row(
           {
@@ -268,7 +268,7 @@ module.exports = plugin.defineWindow((ctx) => {
       const pad = props.width < 380 ? 14 : 20;
       const width = Math.max(1, (props.width || 440) - 2 * pad);
       const hues = ["files", "agents", "shell", "skills", "mcp", "agents_global"];
-      const pct = active ? active.used + "%" : "—";
+      const pct = active ? `${active.used}%` : "—";
       const body = [
         ui.row({ w: "full", align: "center", gap: 7 }, [
           ring(active?.used || 0),
@@ -302,11 +302,11 @@ module.exports = plugin.defineWindow((ctx) => {
       if (active) body.push(track(active.used, palette.cat(pal, "files").dotHex, width, 4));
       const status = entry.failed
         ? entry.data
-          ? "Cache · " + duration(age)
+          ? `Cache · ${duration(age)}`
           : "RPC indisponible"
         : age < 60
           ? "À l’instant"
-          : "Il y a " + duration(age);
+          : `Il y a ${duration(age)}`;
       body.push(
         ui.row({ w: "full", justify: "between", align: "center" }, [
           ui.text(list.length + (list.length > 1 ? " quotas" : " quota"), sub, {

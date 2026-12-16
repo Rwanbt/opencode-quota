@@ -1,4 +1,4 @@
-import { readFile } from "fs/promises";
+import { readFile } from "node:fs/promises";
 
 import { sanitizeDisplayText } from "../lib/display-sanitize.js";
 import type {

@@ -64,8 +64,8 @@ export function parseQuotaBetweenArgs(
     // JSON format
     try {
       const parsed = JSON.parse(raw) as Record<string, unknown>;
-      startStr = String(parsed["starting_date"] ?? parsed["startingDate"] ?? "");
-      endStr = String(parsed["ending_date"] ?? parsed["endingDate"] ?? "");
+      startStr = String(parsed.starting_date ?? parsed.startingDate ?? "");
+      endStr = String(parsed.ending_date ?? parsed.endingDate ?? "");
     } catch {
       return { ok: false, error: "Failed to parse JSON arguments." };
     }

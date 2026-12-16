@@ -12,7 +12,7 @@ import type {
   LocalEstimateWindow,
 } from "./quota-providers.js";
 import { resolvePricingKey } from "./quota-stats.js";
-import { emptyTokenBuckets, type TokenBuckets, tokenBucketsFromMessage } from "./token-buckets.js";
+import { type TokenBuckets, tokenBucketsFromMessage } from "./token-buckets.js";
 import { calculateUsdFromTokenBuckets } from "./token-cost.js";
 
 export const QUOTA_PROVIDER_LOCAL_STATE_VERSION = 1 as const;

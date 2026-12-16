@@ -61,7 +61,7 @@ function prepare(path, change) {
   const errors = [];
   const data = parse(text, errors, { allowTrailingComma: true });
   if (errors.length || !data || typeof data !== "object" || Array.isArray(data))
-    throw Error("Invalid configuration: " + path);
+    throw Error(`Invalid configuration: ${path}`);
   const edit = change(data);
   if (!edit) return () => {};
   const result = applyEdits(
@@ -70,7 +70,7 @@ function prepare(path, change) {
   );
   return () => {
     if (original !== null)
-      writeFileSync(path + "." + Date.now() + ".bak", original, { flag: "wx", mode: 0o600 });
+      writeFileSync(`${path}.${Date.now()}.bak`, original, { flag: "wx", mode: 0o600 });
     writeFileSync(path, result, { mode: 0o600 });
   };
 }
@@ -81,7 +81,7 @@ const saveConfig = prepare(config, (data) => {
   for (const item of [...entries, ...(data.plugin ?? [])]) {
     const value = getPluginSpecFromEntry(item)?.replaceAll("\\", "/");
     if (value !== spec && value?.includes("opencode-quota"))
-      throw Error("Remove the previous quota plugin entry before installing: " + config);
+      throw Error(`Remove the previous quota plugin entry before installing: ${config}`);
   }
   if (!entries.some((item) => getPluginSpecFromEntry(item)?.replaceAll("\\", "/") === spec))
     return [["plugins", -1], spec];

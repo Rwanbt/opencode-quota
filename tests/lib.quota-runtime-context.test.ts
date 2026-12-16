@@ -1,6 +1,6 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
-import { tmpdir } from "os";
-import { join } from "path";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockedHomeDir = vi.hoisted(() => ({
@@ -28,7 +28,7 @@ import { createRuntimeProviderIdResolver } from "../src/lib/runtime-provider-ids
 import { DEFAULT_CONFIG } from "../src/lib/types.js";
 
 function quotaConfigSource(dir: string): string {
-  return join(dir, "opencode.json") + " (experimental.quotaToast)";
+  return `${join(dir, "opencode.json")} (experimental.quotaToast)`;
 }
 
 describe("quota runtime context", () => {

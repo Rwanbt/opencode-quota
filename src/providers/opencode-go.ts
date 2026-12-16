@@ -116,7 +116,7 @@ async function fetchGoAccounts(
   const seen = new Set<string>();
   const options = { requestTimeoutMs: ctx.config.requestTimeoutMs };
   for (const row of rows.sort((a, b) => Number(b.active) - Number(a.active))) {
-    const group = OPENCODE_GO_PROVIDER_LABEL + " " + (seen.size + 1);
+    const group = `${OPENCODE_GO_PROVIDER_LABEL} ${seen.size + 1}`;
     let result: OpenCodeGoResult;
     if (row.value.type === "oauth") {
       if (row.integrationId !== "opencode") continue;

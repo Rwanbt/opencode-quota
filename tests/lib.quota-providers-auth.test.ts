@@ -1,5 +1,5 @@
-import { homedir } from "os";
-import { join } from "path";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/lib/opencode-runtime-paths.js", () => ({
@@ -49,8 +49,8 @@ describe("quota provider trusted auth binding", () => {
     process.env = { ...originalEnv };
     delete process.env.EXPLICIT_KEY;
     delete process.env.OTHER_KEY;
-    const { existsSync } = await import("fs");
-    const { readFile } = await import("fs/promises");
+    const { existsSync } = await import("node:fs");
+    const { readFile } = await import("node:fs/promises");
     vi.mocked(existsSync).mockReset().mockReturnValue(false);
     vi.mocked(readFile).mockReset().mockRejectedValue(new Error("missing"));
   });
@@ -61,8 +61,8 @@ describe("quota provider trusted auth binding", () => {
 
   it("uses explicit environment auth before trusted config and strict opencode.db", async () => {
     process.env.EXPLICIT_KEY = "env-secret";
-    const { existsSync } = await import("fs");
-    const { readFile } = await import("fs/promises");
+    const { existsSync } = await import("node:fs");
+    const { readFile } = await import("node:fs/promises");
     vi.mocked(existsSync).mockImplementation((path) => path === trustedJson);
     vi.mocked(readFile).mockImplementation(async (path) => {
       if (path === trustedJson) {
@@ -84,8 +84,8 @@ describe("quota provider trusted auth binding", () => {
   });
 
   it("uses only the exact providerId in trusted global provider config", async () => {
-    const { existsSync } = await import("fs");
-    const { readFile } = await import("fs/promises");
+    const { existsSync } = await import("node:fs");
+    const { readFile } = await import("node:fs/promises");
     vi.mocked(existsSync).mockImplementation((path) => path === trustedJson);
     vi.mocked(readFile).mockImplementation(async (path) => {
       if (path === trustedJson) {
@@ -107,8 +107,8 @@ describe("quota provider trusted auth binding", () => {
   it("expands a global config env template only for exact explicit apiKeyEnv", async () => {
     process.env.EXPLICIT_KEY = "explicit-secret";
     process.env.OTHER_KEY = "other-secret";
-    const { existsSync } = await import("fs");
-    const { readFile } = await import("fs/promises");
+    const { existsSync } = await import("node:fs");
+    const { readFile } = await import("node:fs/promises");
     vi.mocked(existsSync).mockImplementation((path) => path === trustedJsonc);
     vi.mocked(readFile).mockImplementation(async (path) => {
       if (path === trustedJsonc) {
@@ -131,7 +131,7 @@ describe("quota provider trusted auth binding", () => {
   });
 
   it("ignores legacy opencode.db entries", async () => {
-    const { readFile } = await import("fs/promises");
+    const { readFile } = await import("node:fs/promises");
     vi.mocked(readFile).mockImplementation(async (path) => {
       if (path === authJson) {
         return JSON.stringify({
@@ -149,8 +149,8 @@ describe("quota provider trusted auth binding", () => {
 
   it("never reads workspace config, SDK config, aliases, or derived env names", async () => {
     process.env.PROVIDER_ONE_API_KEY = "derived-secret";
-    const { existsSync } = await import("fs");
-    const { readFile } = await import("fs/promises");
+    const { existsSync } = await import("node:fs");
+    const { readFile } = await import("node:fs/promises");
     vi.mocked(existsSync).mockImplementation((path) => path === workspaceJson);
     vi.mocked(readFile).mockImplementation(async (path) => {
       if (path === workspaceJson) {

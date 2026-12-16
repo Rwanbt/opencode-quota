@@ -312,7 +312,7 @@ describe("opencode config provider discovery", () => {
     const globalPath = join(globalConfigDir, "opencode.json");
     writeFileSync(
       globalPath,
-      JSON.stringify({ theme: "dark", provider: {} }, null, 2) + "\n",
+      `${JSON.stringify({ theme: "dark", provider: {} }, null, 2)}\n`,
       "utf8",
     );
 
@@ -339,7 +339,7 @@ describe("opencode config provider discovery", () => {
     const globalPath = join(globalConfigDir, "opencode.json");
     writeFileSync(
       projectPath,
-      JSON.stringify({ provider: { projectOnly: {} } }, null, 2) + "\n",
+      `${JSON.stringify({ provider: { projectOnly: {} } }, null, 2)}\n`,
       "utf8",
     );
     const projectBefore = readFileSync(projectPath, "utf8");

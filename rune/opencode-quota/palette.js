@@ -77,15 +77,15 @@ function mix(a, b, t) {
 
 function h2(n) {
   const s = clamp(n).toString(16);
-  return s.length < 2 ? "0" + s : s;
+  return s.length < 2 ? `0${s}` : s;
 }
 
 function hex(c) {
-  return "#" + h2(c.r) + h2(c.g) + h2(c.b) + h2(c.a === undefined ? 255 : c.a);
+  return `#${h2(c.r)}${h2(c.g)}${h2(c.b)}${h2(c.a === undefined ? 255 : c.a)}`;
 }
 
 function rgbHex(c) {
-  return "#" + h2(c.r) + h2(c.g) + h2(c.b);
+  return `#${h2(c.r)}${h2(c.g)}${h2(c.b)}`;
 }
 
 function srgbLin(b) {

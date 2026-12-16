@@ -1,6 +1,6 @@
-import { existsSync } from "fs";
-import { readFile } from "fs/promises";
-import { basename, join } from "path";
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { basename, join } from "node:path";
 
 import {
   getQuotaToastConfigPath,
@@ -263,17 +263,6 @@ function resolveRequestedProviders(selections: InitInstallerSelections): string[
   return normalized;
 }
 
-function pickFormatStyleToWrite(params: {
-  quotaToast: JsonObject;
-  selectedFormatStyle: CanonicalQuotaFormatStyle;
-}): CanonicalQuotaFormatStyle {
-  if (isQuotaFormatStyle(params.quotaToast.toastStyle)) {
-    return resolveQuotaFormatStyle(params.quotaToast.toastStyle);
-  }
-
-  return params.selectedFormatStyle;
-}
-
 function pushSkippedIfChanged(
   edit: PlannedConfigEdit,
   pathLabel: string,
@@ -335,23 +324,6 @@ function ensureTopLevelPluginArray(root: JsonObject, edit: PlannedConfigEdit): u
   }
 
   return root.plugin;
-}
-
-function addSettingIfMissing(
-  target: JsonObject,
-  key: string,
-  value: unknown,
-  pathLabel: string,
-  edit: PlannedConfigEdit,
-): void {
-  if (!hasOwnKey(target, key)) {
-    target[key] = value;
-    edit.changed = true;
-    edit.addedKeys.push(pathLabel);
-    return;
-  }
-
-  pushSkippedIfChanged(edit, pathLabel, target[key], value);
 }
 
 function setInstallerOwnedSetting(
@@ -1117,7 +1089,7 @@ export async function applyInitInstallerPlan(
         await writeConfiguredJsonAtomic(edit.path, edit.nextData, { trailingNewline: true });
       }
       writtenPaths.push(edit.path);
-    } catch (error) {
+    } catch {
       throw new InitInstallerError(`Failed writing ${edit.path}.`, {
         path: edit.path,
         writtenPaths,

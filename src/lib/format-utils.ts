@@ -166,7 +166,7 @@ export function shortenModelName(name: string, maxLen: number): string {
   const s = abbreviated.replace(/-thinking$/i, "").replace(/-preview$/i, "");
   if (s.length <= maxLen) return s;
   // Truncate with ellipsis
-  return s.slice(0, maxLen - 1) + "\u2026";
+  return `${s.slice(0, maxLen - 1)}\u2026`;
 }
 
 export interface FormatResetCountdownOptions {

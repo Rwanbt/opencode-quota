@@ -5,12 +5,7 @@
  * https://api.chutes.ai/users/me/quota_usage/me
  */
 
-import {
-  type ChutesKeySource,
-  getChutesKeyDiagnostics,
-  hasChutesApiKey,
-  resolveChutesApiKey,
-} from "./chutes-config.js";
+import { resolveChutesApiKey } from "./chutes-config.js";
 import { sanitizeDisplaySnippet, sanitizeDisplayText } from "./display-sanitize.js";
 import { clampPercent } from "./format-utils.js";
 import { fetchWithTimeout } from "./http.js";

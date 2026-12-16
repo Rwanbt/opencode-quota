@@ -415,7 +415,7 @@ export function formatDisplayName(modelId: string): string {
       .map((part, i) => {
         if (i === 0) return "Claude";
         if (/^\d+$/.test(part) && /^\d+$/.test(cleaned.split("-")[i + 1] || "")) {
-          return part + "." + cleaned.split("-")[i + 1];
+          return `${part}.${cleaned.split("-")[i + 1]}`;
         }
         if (/^\d+$/.test(part) && /^\d+$/.test(cleaned.split("-")[i - 1] || "")) {
           return ""; // Skip second part of version

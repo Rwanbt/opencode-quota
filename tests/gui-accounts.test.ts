@@ -7,16 +7,16 @@ import { createFakeIntegration } from "./helpers/fake-integration.js";
 function fixture() {
   const credentials = ["east", "west", "west", "unknown"].map((integrationId, i) => ({
     integrationId,
-    id: "cred_private_" + i,
-    label: "Team " + i,
+    id: `cred_private_${i}`,
+    label: `Team ${i}`,
     registered: true,
     method: "oauth" as const,
-    value: { type: "oauth", access: "private-token-" + i, methodID: "future-login" },
+    value: { type: "oauth", access: `private-token-${i}`, methodID: "future-login" },
   }));
   const integration = createFakeIntegration(credentials);
   const method = { type: "oauth", id: "future-login", label: "Sign in" };
   const models = ["east", "west", "unknown"].map((id) => ({
-    id: "model-" + id,
+    id: `model-${id}`,
     integrationID: id,
     name: id,
     canonical: id === "unknown" ? "other" : "anthropic",
@@ -119,7 +119,7 @@ describe("OpenCode integration discovery", () => {
           entries: [2, 1].map((n) => ({
             renderType: "percent",
             percentRemaining: 30,
-            sourceId: "cred_private_" + n,
+            sourceId: `cred_private_${n}`,
           })),
         },
       },

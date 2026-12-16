@@ -1,4 +1,4 @@
-import { join } from "path";
+import { join } from "node:path";
 
 import { writeJsonAtomic } from "./atomic-json.js";
 import { clampPercent } from "./format-utils.js";

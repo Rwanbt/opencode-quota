@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, writeFileSync } from "fs";
-import { join } from "path";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type ConfigLoaderWorkspace,
@@ -723,7 +723,7 @@ describe("loadConfig", () => {
     const workspaceConfigPath = join(isolatedCwd, "opencode.json");
     const quotaConfigPath = join(isolatedCwd, "opencode-quota", "quota-toast.json");
     const quotaConfigSource = quotaSidecarConfigSource(isolatedCwd);
-    const hostConfigSource = workspaceConfigPath + " (experimental.quotaToast)";
+    const hostConfigSource = `${workspaceConfigPath} (experimental.quotaToast)`;
     mkdirSync(join(isolatedCwd, "opencode-quota"), { recursive: true });
     writeFileSync(
       workspaceConfigPath,
@@ -1053,7 +1053,7 @@ describe("loadConfig", () => {
 
   it("keeps sdk fallback disabled once any file-backed experimental.quotaToast exists, even if it is invalid", async () => {
     const workspaceConfigPath = join(isolatedCwd, "opencode.json");
-    const { writeFileSync } = await import("fs");
+    const { writeFileSync } = await import("node:fs");
 
     writeFileSync(
       workspaceConfigPath,
@@ -1094,7 +1094,7 @@ describe("loadConfig", () => {
     expect(config.formatStyle).toBe("singleWindow");
     expect(meta.source).toBe("files");
     const quotaConfigPath = join(isolatedCwd, "opencode-quota", "quota-toast.json");
-    const quotaConfigSource = workspaceConfigPath + " (experimental.quotaToast)";
+    const quotaConfigSource = `${workspaceConfigPath} (experimental.quotaToast)`;
     expect(existsSync(quotaConfigPath)).toBe(false);
     expect(meta.paths).toEqual([quotaConfigSource]);
     expect(meta.workspaceConfigPaths).toEqual(meta.paths);
@@ -1104,7 +1104,7 @@ describe("loadConfig", () => {
     });
     expect(meta.configIssues).toEqual([
       {
-        path: workspaceConfigPath + " (experimental.quotaToast)",
+        path: `${workspaceConfigPath} (experimental.quotaToast)`,
         key: "enabledProviders",
         message: "unknown provider id(s): not-a-provider",
       },

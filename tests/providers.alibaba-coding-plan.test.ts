@@ -4,7 +4,6 @@ import {
   expectAttemptedWithErrorLabel,
   expectAttemptedWithNoErrors,
   expectNotAttempted,
-  visibleEntries,
 } from "./helpers/provider-assertions.js";
 
 vi.mock("../src/lib/opencode-auth.js", () => ({

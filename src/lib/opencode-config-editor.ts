@@ -265,7 +265,7 @@ function addManagedComment(raw: string, comment: ManagedConfigComment): string {
     return raw;
   }
 
-  return raw.slice(0, lineStart) + `${indentation}${comment.text}\n` + raw.slice(lineStart);
+  return `${raw.slice(0, lineStart)}${indentation}${comment.text}\n${raw.slice(lineStart)}`;
 }
 
 export function editConfigDocumentPaths(params: {

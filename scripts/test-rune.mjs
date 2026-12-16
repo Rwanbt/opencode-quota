@@ -58,7 +58,7 @@ test(
 );
 
 for (const dark of [true, false])
-  test("Rune header and side panel, dark=" + dark, async () => {
+  test(`Rune header and side panel, dark=${dark}`, async () => {
     const pending = [];
     const methods = [];
     const task = { spawn: () => {}, defer: (fn) => pending.push(fn()) };

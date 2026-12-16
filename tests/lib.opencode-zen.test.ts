@@ -294,7 +294,7 @@ describe("queryOpenCodeZenQuota", () => {
   /**
    * Mirrors the Console UI for an organization with both a workspace cap
    * ("Entire workspace can spend up to $40 a month combined") and a personal cap
-   * ("vmvarela@gmail.com can spend up to $30 a month per member"), both $2.44 in.
+   * ("member@example.com can spend up to $30 a month per member"), both $2.44 in.
    */
   const WORKSPACE_PLUS_PERSONAL = memberPayload(
     [

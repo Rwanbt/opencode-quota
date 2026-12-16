@@ -132,8 +132,8 @@ export function renderMarkdownTable(params: {
   const sep = `| ${widths
     .map((w, i) => {
       const a = aligns[i] ?? "left";
-      if (a === "right") return "-".repeat(Math.max(3, w - 1)) + ":";
-      if (a === "center") return ":" + "-".repeat(Math.max(3, w - 2)) + ":";
+      if (a === "right") return `${"-".repeat(Math.max(3, w - 1))}:`;
+      if (a === "center") return `:${"-".repeat(Math.max(3, w - 2))}:`;
       return "-".repeat(Math.max(3, w));
     })
     .join(" | ")} |`;

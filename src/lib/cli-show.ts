@@ -1,4 +1,4 @@
-import { resolve } from "path";
+import { resolve } from "node:path";
 import { hasAnthropicCredentialsConfigured } from "./anthropic.js";
 import { buildCliShowJson, buildCliShowText, type CliReport } from "./cli-reports.js";
 import { findGitWorktreeRoot } from "./config-file-utils.js";

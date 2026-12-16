@@ -44,19 +44,19 @@ async function promptWindows(prompts: PromptAdapter): Promise<unknown[] | null> 
     const ordinal = windows.length + 1;
     const id = requiredText(
       await prompts.text({
-        message: "Window " + ordinal + " stable id",
+        message: `Window ${ordinal} stable id`,
         placeholder: "daily",
       }),
       prompts,
     );
     if (!id) return null;
     const label = optionalText(
-      await prompts.text({ message: "Window " + ordinal + " display label (optional)" }),
+      await prompts.text({ message: `Window ${ordinal} display label (optional)` }),
       prompts,
     );
     if (label === null) return null;
     const type = await prompts.select({
-      message: "Window " + ordinal + " type",
+      message: `Window ${ordinal} type`,
       options: [
         { label: "UTC day", value: "utc-day" },
         { label: "Rolling", value: "rolling" },
@@ -68,7 +68,7 @@ async function promptWindows(prompts: PromptAdapter): Promise<unknown[] | null> 
       type === "rolling"
         ? requiredText(
             await prompts.text({
-              message: "Window " + ordinal + " rolling duration in minutes",
+              message: `Window ${ordinal} rolling duration in minutes`,
               placeholder: "300",
             }),
             prompts,
@@ -77,7 +77,7 @@ async function promptWindows(prompts: PromptAdapter): Promise<unknown[] | null> 
     if (type === "rolling" && !duration) return null;
     const requestLimit = requiredText(
       await prompts.text({
-        message: "Window " + ordinal + " request limit",
+        message: `Window ${ordinal} request limit`,
         placeholder: "1000",
       }),
       prompts,
@@ -85,7 +85,7 @@ async function promptWindows(prompts: PromptAdapter): Promise<unknown[] | null> 
     if (!requestLimit) return null;
     const usdBudget = optionalText(
       await prompts.text({
-        message: "Window " + ordinal + " USD budget (optional)",
+        message: `Window ${ordinal} USD budget (optional)`,
         placeholder: "25",
       }),
       prompts,
@@ -217,9 +217,9 @@ export async function runProviderAddCommand(
 
   try {
     const plan = await planProviderAdd({ definition });
-    prompts.log.info("Preview: " + plan.path + "\n\n" + plan.updated);
+    prompts.log.info(`Preview: ${plan.path}\n\n${plan.updated}`);
     for (const edit of plan.additionalDocumentEdits) {
-      prompts.log.info("Preview: " + edit.path + "\n\n" + edit.updated);
+      prompts.log.info(`Preview: ${edit.path}\n\n${edit.updated}`);
     }
     if (plan.ordinaryProviderRequired) {
       prompts.log.warn?.(
@@ -242,7 +242,7 @@ export async function runProviderAddCommand(
     if (prompts.isCancel(confirmed) || !confirmed) return 1;
     await applyProviderAddPlan(plan);
     prompts.log.success(
-      plan.changed ? "Updated " + plan.path : "Already configured in " + plan.path,
+      plan.changed ? `Updated ${plan.path}` : `Already configured in ${plan.path}`,
     );
     prompts.outro("Quota provider configuration complete.");
     return 0;

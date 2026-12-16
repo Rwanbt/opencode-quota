@@ -148,7 +148,7 @@ describe("opencode-go provider", () => {
     consoleSuccess();
     vi.mocked(readCredentialRows).mockResolvedValueOnce(
       ["one", "two", "one"].map((id, i) => ({
-        id: "connection-" + i,
+        id: `connection-${i}`,
         label: "",
         integrationId: "opencode",
         active: i === 1,

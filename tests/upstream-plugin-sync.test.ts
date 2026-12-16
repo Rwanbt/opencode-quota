@@ -15,7 +15,7 @@ vi.mock("node:child_process", async () => {
   const pathModule = await vi.importActual<typeof import("node:path")>("node:path");
 
   return {
-    execFile: ((command: string, args: string[], callback: (error: Error | null) => void) => {
+    execFile: ((_command: string, args: string[], callback: (error: Error | null) => void) => {
       void (async () => {
         const tarballPath = args[1];
         const destinationPath = args[4];

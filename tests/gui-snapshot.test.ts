@@ -126,7 +126,7 @@ describe("GUI quota snapshot projection", () => {
     const result = toGuiQuotaSnapshot(input);
     expect(Object.keys(result.providers)).toEqual(["__proto__"]);
     expect(Object.hasOwn(result.providers, "__proto__")).toBe(true);
-    expect(result.providers["__proto__"]).toEqual({ status: "unavailable", windows: [] });
+    expect(result.providers.__proto__).toEqual({ status: "unavailable", windows: [] });
     expect(JSON.parse(JSON.stringify(result)).providers).toHaveProperty("__proto__");
   });
 });

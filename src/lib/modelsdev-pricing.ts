@@ -1,6 +1,6 @@
-import { readFileSync } from "fs";
-import { readFile } from "fs/promises";
-import { join } from "path";
+import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 
 import { writeJsonAtomic } from "./atomic-json.js";
 import { fetchWithTimeout } from "./http.js";

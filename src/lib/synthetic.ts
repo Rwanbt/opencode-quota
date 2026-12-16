@@ -8,12 +8,7 @@
 import { sanitizeDisplaySnippet, sanitizeDisplayText } from "./display-sanitize.js";
 import { clampPercent } from "./format-utils.js";
 import { fetchWithTimeout } from "./http.js";
-import {
-  getSyntheticKeyDiagnostics,
-  hasSyntheticApiKey,
-  resolveSyntheticApiKey,
-  type SyntheticKeySource,
-} from "./synthetic-config.js";
+import { resolveSyntheticApiKey } from "./synthetic-config.js";
 import type { QuotaError, SyntheticQuotaWindow, SyntheticResult } from "./types.js";
 
 const SYNTHETIC_QUOTA_URL = "https://api.synthetic.new/v2/quotas";

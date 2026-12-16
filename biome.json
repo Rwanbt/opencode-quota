@@ -28,7 +28,10 @@
       "solid": "recommended"
     },
     "rules": {
-      "recommended": true
+      "recommended": true,
+      "style": {
+        "noNonNullAssertion": "off"
+      }
     }
   },
   "javascript": {
@@ -42,13 +45,33 @@
     {
       "includes": [
         "tests/**/*.test.ts",
+        "tests/**/*.ts",
         "tests/fixtures/**/*.ts",
-        "contributing/provider-template/**/*.test.ts",
+        "contributing/**/*.ts",
         "vitest.config.ts"
       ],
       "linter": {
         "domains": {
           "test": "recommended"
+        },
+        "rules": {
+          "complexity": {
+            "useOptionalChain": "off"
+          },
+          "suspicious": {
+            "noExplicitAny": "off",
+            "noTemplateCurlyInString": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/*.d.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noExplicitAny": "off"
+          }
         }
       }
     },

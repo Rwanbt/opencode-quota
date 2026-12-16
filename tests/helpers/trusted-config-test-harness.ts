@@ -1,5 +1,5 @@
-import { homedir } from "os";
-import { join } from "path";
+import { homedir } from "node:os";
+import { join } from "node:path";
 
 type FsConfigMocks = {
   existsSync: any;
@@ -56,8 +56,8 @@ export function resetTrustedConfigTestEnv(
 }
 
 export async function loadFsConfigMocks(): Promise<FsConfigMocks> {
-  const { existsSync } = await import("fs");
-  const { readFile } = await import("fs/promises");
+  const { existsSync } = await import("node:fs");
+  const { readFile } = await import("node:fs/promises");
   return {
     existsSync: existsSync as any,
     readFile: readFile as any,
