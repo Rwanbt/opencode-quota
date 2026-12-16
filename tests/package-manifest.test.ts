@@ -247,7 +247,7 @@ describe("package manifest compatibility", () => {
 
   it("ships the OpenTelemetry API while keeping the metrics SDK host-owned", () => {
     expect(pkg).not.toHaveProperty("optionalDependencies");
-    expect(pkg.dependencies?.["@opentelemetry/api"]).toBe("^1.9.1");
+    expect(pkg.dependencies?.["@opentelemetry/api"]).toBe("^1.9.0");
     for (const dependencyType of [pkg.devDependencies, pkg.peerDependencies]) {
       expect(dependencyType).not.toHaveProperty("@opentelemetry/api");
     }
@@ -428,7 +428,7 @@ describe("package manifest compatibility", () => {
     expect(packedSmoke).toContain('const { metrics } = await import("@opentelemetry/api");');
     expect(packedSmoke).toContain('assert.equal(typeof metrics.getMeter, "function");');
     expect(packedSmoke).toContain(
-      'assert.equal(pkg.dependencies?.["@opentelemetry/api"], "^1.9.1");',
+      'assert.equal(pkg.dependencies?.["@opentelemetry/api"], "^1.9.0");',
     );
     expect(packedSmoke).toContain(
       '["devDependencies", "optionalDependencies", "peerDependencies"]',
