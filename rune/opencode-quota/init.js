@@ -6,25 +6,11 @@ const palette = require("./palette");
 const line = Object.freeze({ size: 13, weight: "regular", lineHeight: 16, tracking: -0.04 });
 const sub = Object.freeze({ size: 12, weight: "regular", lineHeight: 16, tracking: -0.02 });
 const micro = { size: 11, lineHeight: 14, tracking: 0.02, tabular: true };
-const names = {
-  openai: "OpenAI",
-  anthropic: "Anthropic",
-  "opencode-go": "OpenCode Go",
-  opencode: "OpenCode Zen",
-  copilot: "GitHub Copilot",
-  "minimax-coding-plan": "MiniMax",
-  "google-gemini-cli": "Gemini",
-  "google-agy": "Antigravity",
-  zai: "Z.ai",
+const issues = {
+  auth: "Reconnexion nécessaire",
+  temporary: "Échec temporaire",
+  unavailable: "Quota indisponible",
 };
-const aliases = {
-  "github-copilot": "copilot",
-  "opencode-go-subscription": "opencode-go",
-  codex: "openai",
-  chatgpt: "openai",
-  minimax: "minimax-coding-plan",
-};
-
 function cards(snapshot, provider) {
   const result = [];
   for (const [id, source] of Object.entries(snapshot.providers)) {
@@ -43,15 +29,19 @@ function cards(snapshot, provider) {
         reset: w.resetAt,
       });
     }
-    const selected = id === (aliases[provider] || provider);
     for (const [number, windows] of groups) {
-      const name = (names[id] || id) + (groups.size > 1 ? " · " + number : "");
+      const display = source.windows.find((w) => (w.account || 1) === number)?.display;
+      const name = display?.name || id;
+      const selected = display
+        ? display.providers.includes(provider) && display.active
+        : id === provider;
       result.push({
         id,
         selected,
         name,
         windows,
         at: source.fetchedAt,
+        warning: issues[source.issue] || (source.status === "partial" ? "Relevé partiel" : ""),
         used: Math.max(...windows.map((w) => w.used)),
       });
     }
@@ -116,11 +106,20 @@ function section(card, now, width, tone) {
       ),
     );
   }
+  const age = Math.max(0, now - card.at);
+  const updated = Number.isFinite(age)
+    ? age < 60
+      ? "À l’instant"
+      : "Il y a " + duration(age)
+    : "Date inconnue";
   return ui.col({ w: "full", gap: 4 }, [
     ui.row({ w: "full", h: 20, align: "center", justify: "between" }, [
       ui.text(card.name, sub, { color: "text-muted", truncate: true, shrink: true }),
       ui.text(card.used + " % utilisés", micro, { color: "text-faint" }),
     ]),
+    ui.text((card.warning ? card.warning + " · " : "") + updated, micro, {
+      color: card.warning || age > 600 ? "status-warning" : "text-faint",
+    }),
     ui.col(
       { w: "full", radius: 6, fill: "bg-base", border: "border-base", borderWidth: 0.5, pad: 0.5 },
       rows,
@@ -153,9 +152,9 @@ module.exports = plugin.defineWindow((ctx) => {
       try {
         const response = await server.RpcAsync(
           "slkiser.opencode-quota",
-          "snapshot",
-          {},
-          { server: s.serverId, directory: s.directory, timeout: 8 },
+          "panel",
+          { refresh: force },
+          { server: s.serverId, directory: s.directory, timeout: force ? 60 : 8 },
         );
         const data = response.json?.output;
         if (
@@ -170,6 +169,7 @@ module.exports = plugin.defineWindow((ctx) => {
         entry.failed = false;
       } catch {
         entry.failed = true;
+        entry.data = undefined;
       }
       entry.busy = false;
       entry.next = system.Now() + 55000;
@@ -184,33 +184,6 @@ module.exports = plugin.defineWindow((ctx) => {
       if (!disposed && cache) changed.Fire();
     }
   });
-
-  // Look up connection metadata only when the panel is in use. A connection
-  // without a usage API is not evidence of a paid subscription.
-  function connections(s, entry) {
-    if (entry.listing || system.Now() < (entry.nextList || 0)) return;
-    entry.listing = true;
-    task.defer(async () => {
-      if (disposed || entry !== cache) return;
-      try {
-        const response = await server.RequestAsync("GET", "/api/integration", undefined, {
-          server: s.serverId,
-          directory: s.directory,
-          timeout: 8,
-        });
-        if (response.ok && Array.isArray(response.json?.data)) {
-          entry.connected = response.json.data
-            .filter((i) => i.connections?.length)
-            .map((i) => ({ id: i.id, name: i.name || i.id, count: i.connections.length }));
-        }
-      } catch {
-        entry.connected = [];
-      }
-      entry.listing = false;
-      entry.nextList = system.Now() + 55000;
-      if (!disposed && entry === cache) changed.Fire();
-    });
-  }
 
   function state(s) {
     const entry = read(s);
@@ -236,7 +209,7 @@ module.exports = plugin.defineWindow((ctx) => {
       const key = "quota-meter-" + s.id;
       const value = active ? active.used + " %" : entry.busy ? "…" : "—";
       const title = active ? active.name + " · " + value + " utilisés" : "Quotas des abonnements";
-      const stale = entry.data && (entry.failed || age > 600);
+      const stale = entry.data && (entry.failed || active?.warning || age > 600);
       const children = [
         ui.progressCircle({
           appearance: "indicator",
@@ -290,7 +263,7 @@ module.exports = plugin.defineWindow((ctx) => {
       const s = sessions.Get(props.sessionId);
       if (!s || s.id !== sessions.Routed()?.id) return;
       const { entry, list, active, age, now } = state(s);
-      if (props.active) connections(s, entry);
+
       const pal = palette.resolve(ctx.GetService("Theme"));
       const pad = props.width < 380 ? 14 : 20;
       const width = Math.max(1, (props.width || 440) - 2 * pad);
@@ -316,11 +289,10 @@ module.exports = plugin.defineWindow((ctx) => {
           ui.spacer(),
           ui.button({
             key: "quota-read",
-            text: "Relire",
+            text: entry.busy ? "Lecture…" : "Actualiser",
             variant: "ghost-muted",
             size: "small",
             onPress: () => {
-              entry.nextList = 0;
               read(s, true);
               changed.Fire();
             },
@@ -337,7 +309,7 @@ module.exports = plugin.defineWindow((ctx) => {
           : "Il y a " + duration(age);
       body.push(
         ui.row({ w: "full", justify: "between", align: "center" }, [
-          ui.text(list.length + (list.length > 1 ? " abonnements" : " abonnement"), sub, {
+          ui.text(list.length + (list.length > 1 ? " quotas" : " quota"), sub, {
             color: "text-muted",
           }),
           ui.text(entry.busy ? "Lecture…" : status, micro, { color: "text-faint" }),
@@ -346,14 +318,7 @@ module.exports = plugin.defineWindow((ctx) => {
       list.forEach((card, i) => {
         body.push(section(card, now, width, palette.cat(pal, hues[i % hues.length])));
       });
-      const missing = (entry.connected || []).filter(
-        (i) =>
-          !list.some(
-            (card) =>
-              card.id === (aliases[i.id] || i.id) ||
-              (i.id === "opencode" && card.id === "opencode-go"),
-          ),
-      );
+      const missing = entry.data?.unmeasured || [];
       if (missing.length) {
         body.push(ui.text("Connexions sans quota disponible", sub, { color: "text-muted" }));
         body.push(
@@ -363,7 +328,7 @@ module.exports = plugin.defineWindow((ctx) => {
               ui.row({ w: "full", h: 28, px: 12, gap: 8, align: "center" }, [
                 ui.text(i.name, line, { color: "text-chrome", shrink: true, truncate: true }),
                 ui.spacer(),
-                ui.text(i.count + (i.count > 1 ? " connexions" : " connexion"), micro, {
+                ui.text(issues[i.issue] || "Sans mesure", micro, {
                   color: "text-faint",
                 }),
               ]),

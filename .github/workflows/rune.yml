@@ -1,0 +1,65 @@
+name: Rune distribution
+on:
+  push:
+    branches: [main]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: bash scripts/pack-rune.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rune-universal
+          path: package-artifacts/opencode-quota-rune.zip
+          if-no-files-found: error
+
+  verify:
+    needs: bundle
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: rune-universal
+      - shell: pwsh
+        run: Expand-Archive opencode-quota-rune.zip "Rune Release"
+      - run: node --test scripts/test-rune.mjs
+        env:
+          RUNE_BUNDLE: Rune Release
+
+  publish:
+    needs: verify
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: rune-universal
+      - run: gh release upload "$TAG" opencode-quota-rune.zip --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}

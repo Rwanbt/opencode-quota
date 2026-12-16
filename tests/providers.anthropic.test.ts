@@ -21,6 +21,29 @@ vi.mock("../src/lib/opencode-auth.js", async (importOriginal) => ({
 }));
 
 describe("anthropic provider", () => {
+  it("requires OpenCode OAuth in Rune and never probes Claude CLI", async () => {
+    const { getAnthropicDiagnostics, queryAnthropicQuota, queryAnthropicQuotaWithOAuth } =
+      await import("../src/lib/anthropic.js");
+    const { readCredentialRows } = await import("../src/lib/opencode-auth.js");
+    const ctx = { gui: true, config: {} } as never;
+    expect(await anthropicProvider.isAvailable(ctx)).toBe(false);
+    expect((await anthropicProvider.fetch(ctx)).errors[0].message).toContain("OAuth");
+    vi.mocked(readCredentialRows).mockResolvedValueOnce([
+      {
+        id: "a",
+        integrationId: "anthropic",
+        label: "",
+        active: true,
+        value: { type: "oauth", access: "demo" },
+      },
+    ]);
+    vi.mocked(queryAnthropicQuotaWithOAuth).mockResolvedValueOnce({ success: false, error: "429" });
+    expect((await anthropicProvider.fetch(ctx)).errors[0].message).toBe("429");
+    expect(getAnthropicDiagnostics).not.toHaveBeenCalled();
+    expect(queryAnthropicQuota).not.toHaveBeenCalled();
+    vi.clearAllMocks();
+  });
+
   it("fans out to a valid inactive database credential when the active credential is expired", async () => {
     const { getAnthropicDiagnostics, queryAnthropicQuota, queryAnthropicQuotaWithOAuth } =
       await import("../src/lib/anthropic.js");

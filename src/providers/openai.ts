@@ -62,6 +62,7 @@ function statusValueEntry(
 
 export const openaiProvider: QuotaProvider = {
   id: "openai",
+  guiOAuth: true,
 
   async isAvailable(ctx: QuotaProviderContext): Promise<boolean> {
     // Best-effort: if provider lookup errors, preserve current permissive fallback.
@@ -96,7 +97,11 @@ export const openaiProvider: QuotaProvider = {
       ctx.config?.currentProviderID ??
       resolveQuotaProviderSessionModelIdentity({ currentModel: ctx.config?.currentModel ?? "" })
         ?.providerId;
-    const rows = (await readCredentialRows(OPENAI_AUTH_SOURCE_KEYS, { methods: ["oauth", "key"] }))
+    const rows = (
+      ctx.guiCredential
+        ? [ctx.guiCredential]
+        : await readCredentialRows(OPENAI_AUTH_SOURCE_KEYS, { methods: ["oauth", "key"] })
+    )
       .filter((row) => (OPENAI_AUTH_SOURCE_KEYS as readonly string[]).includes(row.integrationId))
       // Active is per integration: keep the session's active login first, then
       // other active logins, preserving source order within each set. Without
@@ -210,7 +215,7 @@ export const openaiProvider: QuotaProvider = {
     }
 
     const providerResult =
-      entries.length > 0 || errors.length > 0
+      ctx.guiCredential || entries.length > 0 || errors.length > 0
         ? attemptedResult(entries, errors)
         : mapResult(await queryOpenAIQuota({ requestTimeoutMs: ctx.config?.requestTimeoutMs }));
 

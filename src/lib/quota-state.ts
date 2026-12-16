@@ -10,6 +10,7 @@ import type {
 } from "./entries.js";
 import { getOpencodeRuntimeDirs } from "./opencode-runtime-paths.js";
 import { getQuotaProviderDisplayLabel, isLiveLocalUsageProviderId } from "./provider-metadata.js";
+import { quotaFailure } from "./quota-failure.js";
 import type { QuotaProviderDefinition } from "./quota-providers.js";
 import {
   QUOTA_PROVIDERS_AGGREGATE_ID,
@@ -492,6 +493,17 @@ export async function fetchQuotaProviderResult(params: {
   const fetchPromise = (async () => {
     const snapshot = await fetchValidatedProviderResult(provider, ctx, cacheContext);
 
+    // Return the failed attempt to the caller, without renewing or removing
+    // the last verified observation for this exact account scope.
+    if (
+      snapshot.attempted &&
+      !snapshot.entries.length &&
+      snapshot.errors.length &&
+      snapshot.errors.every((e) => quotaFailure(e.message) === "temporary") &&
+      scope.resolvedAuthIdentity &&
+      (await isProviderCacheScopeCurrent(provider, ctx, scope))
+    )
+      return snapshot;
     if (
       !snapshot.attempted ||
       snapshot.entries.length === 0 ||

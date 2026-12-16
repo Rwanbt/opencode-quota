@@ -27,7 +27,7 @@ import {
 import { resolveNanoGptApiKey } from "../lib/nanogpt-config.js";
 import { resolveOllamaCloudApiKey } from "../lib/ollama-cloud-config.js";
 import { resolveOpenAIAuthIdentity } from "../lib/openai.js";
-import { readCredentialRows as readGoRows } from "../lib/opencode-auth.js";
+import { readCredentialRows } from "../lib/opencode-auth.js";
 import { consoleBaseUrl, resolveOpenCodeConsoleAuth } from "../lib/opencode-console-auth.js";
 import {
   DEFAULT_OPENCODE_GO_AUTH_CACHE_MAX_AGE_MS,
@@ -117,11 +117,51 @@ const quotaProvidersCachePolicy: QuotaProviderCachePolicy = {
   },
 };
 
+// Rune must not reuse a CLI login or another connection's readings.
+async function guiIdentity(id: "anthropic" | "openai") {
+  const ids = id === "anthropic" ? [id] : [id, "codex", "chatgpt"];
+  const rows = await readCredentialRows(ids, {
+    methods: id === "anthropic" ? ["oauth"] : ["oauth", "key"],
+  });
+  const members = [];
+  for (const row of rows) {
+    const { access, key, expires } = row.value;
+    const secret = row.value.type === "oauth" ? access : key;
+    if (
+      row.resolveError ||
+      typeof secret !== "string" ||
+      !secret.trim() ||
+      (typeof expires === "number" && expires <= Date.now())
+    )
+      continue;
+    const stable =
+      id === "openai" &&
+      row.value.type === "oauth" &&
+      typeof row.value.accountId === "string" &&
+      row.value.accountId.trim();
+    members.push([
+      row.integrationId,
+      row.id,
+      row.active,
+      row.value.methodID,
+      stable ? "account" : "credential",
+      stable || secret,
+    ]);
+  }
+  if (!members.length) return null;
+  return deriveResolvedAuthIdentity({
+    providerId: "gui:" + id,
+    principal: { kind: "credential", value: JSON.stringify(members) },
+  });
+}
+
 export const PROVIDER_CACHE_POLICIES = {
   anthropic: {
     kind: "resolved-auth",
     resolveIdentity: (ctx) =>
-      resolveAnthropicAuthIdentity({ binaryPath: ctx.config.anthropicBinaryPath }),
+      ctx.gui
+        ? guiIdentity("anthropic")
+        : resolveAnthropicAuthIdentity({ binaryPath: ctx.config.anthropicBinaryPath }),
   },
   copilot: {
     kind: "resolved-auth",
@@ -129,7 +169,7 @@ export const PROVIDER_CACHE_POLICIES = {
   },
   openai: {
     kind: "resolved-auth",
-    resolveIdentity: () => resolveOpenAIAuthIdentity(),
+    resolveIdentity: (ctx) => (ctx.gui ? guiIdentity("openai") : resolveOpenAIAuthIdentity()),
   },
   openrouter: {
     kind: "resolved-auth",
@@ -227,7 +267,7 @@ export const PROVIDER_CACHE_POLICIES = {
   }),
   "opencode-go": resolvedCredentialPolicy("opencode-go", async () => {
     // Bind the combined snapshot to all connections, including the selected login.
-    const rows = await readGoRows(["opencode-go", "opencode"]);
+    const rows = await readCredentialRows(["opencode-go", "opencode"]);
     if (rows.some((row) => row.value.type === "oauth") || rows.length > 1) {
       return {
         credential: JSON.stringify(

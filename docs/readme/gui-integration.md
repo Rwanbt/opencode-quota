@@ -4,6 +4,20 @@ This fork's first GUI increment adds a **read-only** `snapshot` method to
 `slkiser.opencode-quota`'s existing OpenCode v2 server RPC. This is a data
 contract only; it does **not** inject a widget into OpenCode Desktop/Web yet.
 
+## Rune: dynamic connections
+
+Rune calls `panel({refresh: false})` for named readings, or passes `true` for
+a manual refresh. This RPC includes display labels and provider routing IDs.
+Keep its output private. The anonymous snapshot and export projection do not
+receive the panel labels. Use synthetic data for public screenshots.
+
+Discovery joins OpenCode's integration and provider catalogs on each pass.
+Every connection appears, including those without a measurable usage API.
+The panel distinguishes connections from confirmed quota readings. OAuth
+adapters opt into individual account collection. An alias must share a
+compatible OAuth method with the original integration and pass the resolved
+method check. A new quota protocol still requires a provider implementation.
+
 ## P1: opt-in background warming for Desktop/Web
 
 Add the following to your global or project
@@ -18,11 +32,17 @@ Add the following to your global or project
 ```
 
 Restart OpenCode. The **server plugin** starts one sequential cache-warming
-pass after activation and repeats no faster than every five minutes, or fifteen
-minutes after a failed pass. It uses the existing provider availability checks,
+pass after activation. Each failing provider retries independently after
+one, two, four and then eight intervals (minimum interval: five minutes).
+A failure to start the entire pass retries after at least fifteen minutes.
+The explicit `refresh({})` RPC coalesces concurrent requests, permits one manual
+pass per 30 seconds and works even when automatic refresh is off.
+The GUI hides observations after 24 hours. Diagnostic codes are limited to
+`temporary`, `auth` and `unavailable`. Temporary failures preserve the previous
+reading only for a verified matching account scope. It uses the existing provider availability checks,
 identity-scoped quota cache and request timeouts. No request is made by
 `snapshot({})` itself, by pointer hover or by model inference. Disabling the
-setting stops network activity on the next configuration read; restart to
+setting stops automatic refresh on the next configuration read; restart to
 cancel a running plugin instance. Defaults remain network-opt-out for this
 new background behavior.
 

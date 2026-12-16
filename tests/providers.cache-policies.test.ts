@@ -35,6 +35,35 @@ import { PROVIDER_CACHE_POLICIES } from "../src/providers/cache-policies.js";
 import { getProviders } from "../src/providers/registry.js";
 
 describe("provider cache policies", () => {
+  it("isolates Rune identities across expiry, disconnection and reconnection", async () => {
+    const { bindCredentialSource } = await import("../src/lib/opencode-auth.js");
+    const rows = [
+      {
+        id: "demo",
+        integrationId: "anthropic",
+        active: true,
+        label: "",
+        value: { type: "oauth", access: "sample", expires: Date.now() + 60000 },
+      },
+    ];
+    const unbind = bindCredentialSource({ kind: "sqlite", readRows: async () => rows });
+    const identity = () =>
+      PROVIDER_CACHE_POLICIES.anthropic.resolveIdentity({ gui: true } as never);
+    try {
+      const first = await identity();
+      expect(first).toBeTruthy();
+      rows[0].value.expires = 0;
+      expect(await identity()).toBeNull();
+      rows[0].value.expires = Date.now() + 60000;
+      expect(await identity()).toEqual(first);
+      rows[0].value.access = "another";
+      expect(await identity()).not.toEqual(first);
+      rows.length = 0;
+      expect(await identity()).toBeNull();
+    } finally {
+      unbind();
+    }
+  });
   beforeEach(() => {
     vi.clearAllMocks();
     cachePolicyMocks.resolveGlobal.mockResolvedValue({

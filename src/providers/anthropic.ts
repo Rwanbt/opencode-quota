@@ -39,8 +39,13 @@ export function getAnthropicNoDataMessage(): string {
 
 export const anthropicProvider: QuotaProvider = {
   id: "anthropic",
+  guiOAuth: true,
 
   async isAvailable(ctx: QuotaProviderContext): Promise<boolean> {
+    if (ctx.gui)
+      return (await readCredentialRows(["anthropic"], { methods: ["oauth"] })).some(
+        (row) => row.integrationId === "anthropic",
+      );
     const providerAvailable = await isCanonicalProviderAvailable({
       ctx,
       providerId: "anthropic",
@@ -64,48 +69,55 @@ export const anthropicProvider: QuotaProvider = {
       binaryPath: ctx.config?.anthropicBinaryPath,
       requestTimeoutMs: ctx.config?.requestTimeoutMs,
     };
-    let statusDetails;
+    let statusDetails: NonNullable<QuotaProviderResult["statusDetails"]> = [];
     let acquisitionMethod: QuotaToastEntry["accounting"]["acquisitionMethod"] = "local_cli";
     // A failed login stays in the list so it shows as its own error row.
+    let expired = false;
     const databaseCredentials = (
-      await readCredentialRows(["anthropic"], { methods: ["oauth"] })
+      ctx.guiCredential
+        ? [ctx.guiCredential]
+        : await readCredentialRows(["anthropic"], { methods: ["oauth"] })
     ).flatMap((row) => {
       if (row.integrationId !== "anthropic") return [];
       const auth = resolveAnthropicOAuth({ anthropic: credentialRowAuthEntry(row) } as AuthData);
+      if (auth.state === "expired") expired = true;
       return auth.state === "configured" || auth.state === "failed" ? [{ row, auth }] : [];
     });
-    try {
-      const diagnostics = await getAnthropicDiagnostics(options);
-      const quota = diagnostics.quotaSupported ? diagnostics.quota : undefined;
-      if (diagnostics.quotaSupported && diagnostics.quotaSource !== "claude-auth-status-json") {
-        acquisitionMethod = "remote_api";
+    if (ctx.gui && !databaseCredentials.length)
+      return attemptedErrorResult("Claude", "OAuth login required");
+    if (!ctx.gui)
+      try {
+        const diagnostics = await getAnthropicDiagnostics(options);
+        const quota = diagnostics.quotaSupported ? diagnostics.quota : undefined;
+        if (diagnostics.quotaSupported && diagnostics.quotaSource !== "claude-auth-status-json") {
+          acquisitionMethod = "remote_api";
+        }
+        statusDetails = statusDetailsFromRecord({
+          cli_installed: diagnostics.installed ? "true" : "false",
+          cli_version: diagnostics.version ?? "(none)",
+          binary_path: diagnostics.binaryPath ?? "(none)",
+          auth_status: diagnostics.authStatus,
+          quota_supported: diagnostics.quotaSupported ? "true" : "false",
+          quota_source: diagnostics.quotaSource === "none" ? "(none)" : diagnostics.quotaSource,
+          oauth_credential_source: diagnostics.oauthCredentialSource ?? "(none)",
+          checked_commands: diagnostics.checkedCommands.join(" | ") || "(none)",
+          message: diagnostics.message,
+          five_hour_remaining: quota
+            ? `${quota.five_hour.percentRemaining}% reset_at=${quota.five_hour.resetTimeIso ?? "(none)"}`
+            : undefined,
+          seven_day_remaining: quota
+            ? `${quota.seven_day.percentRemaining}% reset_at=${quota.seven_day.resetTimeIso ?? "(none)"}`
+            : undefined,
+          fable_weekly_remaining: quota?.fable_weekly
+            ? `${quota.fable_weekly.percentRemaining}% reset_at=${quota.fable_weekly.resetTimeIso ?? "(none)"}`
+            : undefined,
+        });
+      } catch (error) {
+        statusDetails = statusDetailsFromRecord({
+          cli_installed: "false",
+          message: `failed to probe Claude CLI: ${sanitizeDisplayText(error instanceof Error ? error.message : String(error))}`,
+        });
       }
-      statusDetails = statusDetailsFromRecord({
-        cli_installed: diagnostics.installed ? "true" : "false",
-        cli_version: diagnostics.version ?? "(none)",
-        binary_path: diagnostics.binaryPath ?? "(none)",
-        auth_status: diagnostics.authStatus,
-        quota_supported: diagnostics.quotaSupported ? "true" : "false",
-        quota_source: diagnostics.quotaSource === "none" ? "(none)" : diagnostics.quotaSource,
-        oauth_credential_source: diagnostics.oauthCredentialSource ?? "(none)",
-        checked_commands: diagnostics.checkedCommands.join(" | ") || "(none)",
-        message: diagnostics.message,
-        five_hour_remaining: quota
-          ? `${quota.five_hour.percentRemaining}% reset_at=${quota.five_hour.resetTimeIso ?? "(none)"}`
-          : undefined,
-        seven_day_remaining: quota
-          ? `${quota.seven_day.percentRemaining}% reset_at=${quota.seven_day.resetTimeIso ?? "(none)"}`
-          : undefined,
-        fable_weekly_remaining: quota?.fable_weekly
-          ? `${quota.fable_weekly.percentRemaining}% reset_at=${quota.fable_weekly.resetTimeIso ?? "(none)"}`
-          : undefined,
-      });
-    } catch (error) {
-      statusDetails = statusDetailsFromRecord({
-        cli_installed: "false",
-        message: `failed to probe Claude CLI: ${sanitizeDisplayText(error instanceof Error ? error.message : String(error))}`,
-      });
-    }
 
     if (databaseCredentials.length > 0) {
       const results = await Promise.all(
@@ -125,7 +137,8 @@ export const anthropicProvider: QuotaProvider = {
         results.map(({ row }) => ({ row, fallbackName: "Claude" })),
       );
       const entries: QuotaToastEntry[] = [];
-      const errors: QuotaProviderResult["errors"] = [];
+      const errors: QuotaProviderResult["errors"] =
+        ctx.gui && expired ? [{ label: "Claude", message: "Token expired" }] : [];
       for (const [index, { row, result }] of results.entries()) {
         const group = names[index] ?? "Claude";
         if (!result?.success) {

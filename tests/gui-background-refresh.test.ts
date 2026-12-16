@@ -85,6 +85,40 @@ describe("opt-in GUI cache warming", () => {
     expect(mocks.fetch).not.toHaveBeenCalled();
   });
 
+  it("backs off only the failed provider and recovers independently", async () => {
+    vi.useFakeTimers();
+    const isolated = { ...(host as object) } as never;
+    mocks.eligible.mockResolvedValue(["copilot", "openai"]);
+    mocks.fetch.mockImplementation(async ({ provider }) => ({
+      entries: [],
+      errors: provider.id === "openai" ? [{ message: "429" }] : [],
+    }));
+    for (let i = 0; i < 4; i++) {
+      await warmGuiQuotaCache(isolated);
+      vi.advanceTimersByTime(300000);
+    }
+    expect(mocks.fetch.mock.calls.map(([p]) => p.provider.id)).toEqual([
+      "copilot",
+      "openai",
+      "copilot",
+      "openai",
+      "copilot",
+      "copilot",
+      "openai",
+    ]);
+  });
+
+  it("coalesces manual requests and bypasses freshness without bypassing cache writes", async () => {
+    vi.useFakeTimers();
+    const isolated = {} as never;
+    await Promise.all([warmGuiQuotaCache(isolated, true), warmGuiQuotaCache(isolated, true)]);
+    await warmGuiQuotaCache(isolated, true);
+    expect(mocks.fetch).toHaveBeenCalledOnce();
+    expect(mocks.fetch.mock.calls[0][0].ttlMs).toBe(0);
+    vi.advanceTimersByTime(30000);
+    await warmGuiQuotaCache(isolated, true);
+    expect(mocks.fetch).toHaveBeenCalledTimes(2);
+  });
   it("ignores provider error strings, retries later with a bounded backoff", async () => {
     mocks.fetch.mockRejectedValueOnce(new Error("SECRET account"));
     expect(await warmGuiQuotaCache(host)).toEqual({ intervalMs: 300_000, failed: true });

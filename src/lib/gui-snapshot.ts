@@ -4,6 +4,8 @@ import type { QuotaExport } from "./quota-export-types.js";
 export type GuiQuotaWindow = {
   /** Per-provider ordinal only; never export the underlying connection id. */
   account?: number;
+  /** Present only in the dedicated local panel response. */
+  display?: { name: string; providers: string[]; active: boolean };
   window?: string;
   percentRemaining: number;
   resetAt?: number;
@@ -14,12 +16,14 @@ export type GuiQuotaWindow = {
 
 export type GuiQuotaSnapshot = {
   version: 1;
+  unmeasured?: { name: string; issue?: string }[];
   generatedAt: number;
   cacheAgeSeconds: number;
   providers: Record<
     string,
     {
       status: "ok" | "partial" | "error" | "unavailable";
+      issue?: "temporary" | "auth" | "unavailable";
       fetchedAt?: number;
       windows: GuiQuotaWindow[];
     }

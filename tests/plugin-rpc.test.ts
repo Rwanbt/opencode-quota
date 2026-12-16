@@ -146,7 +146,7 @@ describe("server quota RPC", () => {
     await rm(TEST_RUNTIME_ROOT, { recursive: true, force: true });
   });
 
-  it("registers the quota RPC with its five methods during setup", async () => {
+  it("registers the quota RPC with its seven methods during setup", async () => {
     const { QuotaRpc } = await import("../src/rpc.js");
     const { definition, handlers } = await setupServer();
 
@@ -157,9 +157,30 @@ describe("server quota RPC", () => {
       "footer",
       "writeExport",
       "command",
+      "panel",
+      "refresh",
       "snapshot",
     ]);
     expect(Object.keys(handlers)).toEqual(Object.keys(definition.methods));
+  });
+
+  it("refreshes on explicit request and reports only a safe failure code", async () => {
+    useConfig({});
+    const fetch = vi.fn().mockResolvedValue({
+      attempted: true,
+      entries: [],
+      errors: [{ label: "demo", message: "API error 429 private-diagnostic" }],
+    });
+    mocks.getProviders.mockReturnValue([{ id: "copilot", isAvailable: async () => true, fetch }]);
+    const { call, cleanup } = await setupServer();
+    try {
+      const data = await call("refresh", {});
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(data).toMatchObject({ providers: { copilot: { issue: "temporary" } } });
+      expect(JSON.stringify(data)).not.toContain("private-diagnostic");
+    } finally {
+      cleanup();
+    }
   });
 
   it("returns cached GUI quota bars without fetching providers or exposing raw details", async () => {

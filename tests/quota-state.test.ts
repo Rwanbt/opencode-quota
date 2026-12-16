@@ -53,6 +53,55 @@ describe("quota-state shared cache", () => {
     await rm(TEST_RUNTIME_ROOT, { recursive: true, force: true });
   });
 
+  it("keeps a verified reading on a transient failure but never across logins or a 401", async () => {
+    const { fetchQuotaProviderResult, readCachedProviderResult } = await import(
+      "../src/lib/quota-state.js"
+    );
+    const { deriveResolvedAuthIdentity } = await import("../src/lib/resolved-auth-identity.js");
+    let login = "a";
+    const provider = {
+      id: "openai",
+      cachePolicy: {
+        kind: "resolved-auth",
+        resolveIdentity: async () =>
+          login
+            ? deriveResolvedAuthIdentity({
+                providerId: "openai",
+                principal: { kind: "credential", value: login },
+              })
+            : null,
+      },
+      fetch: vi.fn(),
+    } as any;
+    const params = { provider, ctx: createTestContext(), ttlMs: 0 };
+    provider.fetch.mockResolvedValueOnce({
+      attempted: true,
+      entries: [{ accounting: TEST_ACCOUNTING, name: "demo", percentRemaining: 72 }],
+      errors: [],
+    });
+    await fetchQuotaProviderResult(params);
+    const first = await readCachedProviderResult(params);
+    expect(first.hit).toBe(true);
+    for (const code of [429, 503]) {
+      provider.fetch.mockResolvedValueOnce({
+        attempted: true,
+        entries: [],
+        errors: [{ label: "demo", message: "API error " + code }],
+      });
+      await fetchQuotaProviderResult(params);
+      expect(await readCachedProviderResult(params)).toEqual(first);
+    }
+    for (login of ["", "b"]) expect(await readCachedProviderResult(params)).toEqual({ hit: false });
+    login = "a";
+    provider.fetch.mockResolvedValueOnce({
+      attempted: true,
+      entries: [],
+      errors: [{ label: "demo", message: "API error 401" }],
+    });
+    await fetchQuotaProviderResult(params);
+    expect(await readCachedProviderResult(params)).toEqual({ hit: false });
+  });
+
   it("builds a provider cache key that ignores formatStyle-like extras", async () => {
     const { buildQuotaProviderStateCacheKey } = await import("../src/lib/quota-state.js");
     const base = createTestContext();

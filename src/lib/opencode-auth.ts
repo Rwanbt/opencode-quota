@@ -404,7 +404,7 @@ function credentialRowValue(value: CredentialValue): Record<string, unknown> {
   return flattened;
 }
 
-async function credentialRowForSlot(
+export async function credentialRowForSlot(
   integration: CredentialIntegration,
   slot: ConnectionSlot,
   methods: readonly CredentialMethod[] | undefined,

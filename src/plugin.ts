@@ -6,7 +6,11 @@
 import { Plugin } from "@opencode/plugin";
 import { resolveOpenCodeLocationRoots } from "./lib/config-file-utils.js";
 import { sanitizeDisplayText } from "./lib/display-sanitize.js";
-import { startGuiBackgroundRefresh, warmGuiQuotaCache } from "./lib/gui-background-refresh.js";
+import {
+  resetGuiRetries,
+  startGuiBackgroundRefresh,
+  warmGuiQuotaCache,
+} from "./lib/gui-background-refresh.js";
 import {
   bindCredentialSource,
   createIntegrationCredentialSource,
@@ -146,7 +150,7 @@ export const QuotaToastPlugin = Plugin.define({
         return {};
       }
     };
-    const surfaceHost: QuotaSurfaceHost = { client, roots, resolveSessionMeta };
+    const surfaceHost: QuotaSurfaceHost = { client, roots, resolveSessionMeta, catalog: ctx };
 
     // Awaited so the plugin is active only once the RPC is registered: OpenCode waits for
     // activation before it routes an RPC call, so the first TUI call cannot miss it.
@@ -184,6 +188,16 @@ export const QuotaToastPlugin = Plugin.define({
           };
         }
       },
+      panel: ({ refresh }) =>
+        logRpcFailure("panel", async () => {
+          if (refresh) await warmGuiQuotaCache(surfaceHost, true);
+          return getGuiQuotaSnapshot(surfaceHost, true);
+        }),
+      refresh: () =>
+        logRpcFailure("refresh", async () => {
+          await warmGuiQuotaCache(surfaceHost, true);
+          return getGuiQuotaSnapshot(surfaceHost);
+        }),
       snapshot: () => logRpcFailure("snapshot", () => getGuiQuotaSnapshot(surfaceHost)),
     });
 
@@ -290,6 +304,7 @@ export const QuotaToastPlugin = Plugin.define({
       for await (const event of ctx.event.subscribe({ signal: credentialEvents.signal })) {
         if (event.type === "credential.updated" || event.type === "credential.switched") {
           notifyCredentialsChanged();
+          resetGuiRetries(surfaceHost);
         }
       }
     })().catch((error) => {
@@ -299,7 +314,12 @@ export const QuotaToastPlugin = Plugin.define({
 
     // Opt-in, bounded server-side cache warming for Desktop/Web. Hover and
     // snapshot RPC always read the cache and never trigger a provider request.
-    const stopGuiRefresh = startGuiBackgroundRefresh(() => warmGuiQuotaCache(surfaceHost));
+    const stopGuiRefresh = startGuiBackgroundRefresh(async () => {
+      // Individual providers track their own backoff. Only a failed setup
+      // (rejected pass) should delay the entire loop.
+      const { intervalMs } = await warmGuiQuotaCache(surfaceHost);
+      return { intervalMs, failed: false };
+    });
 
     return () => {
       stopGuiRefresh();

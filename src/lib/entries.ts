@@ -358,6 +358,8 @@ export interface QuotaProviderMatchContext {
 }
 
 export interface QuotaProviderContext {
+  gui?: boolean;
+  guiCredential?: import("./opencode-auth.js").CredentialRow;
   client: {
     config: {
       providers: () => Promise<{ data?: { providers: Array<{ id: string }> } }>;
@@ -407,6 +409,8 @@ export type QuotaProviderCachePolicy =
     };
 
 export interface QuotaProvider {
+  /** Accepts a single, explicitly bound OAuth connection from OpenCode. */
+  guiOAuth?: boolean;
   /** Stable id used by config.enabledProviders */
   id: string;
 

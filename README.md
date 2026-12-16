@@ -20,11 +20,11 @@
 
 ---
 
-## OpenCode Rune · v0.2.0
+## OpenCode Rune · v0.4.0
 
 Click **Quota** next to Context in a session header to open the **Quotas** side panel.
 The ring shows the highest consumption across the selected account's time windows.
-Separate accounts have numbered rows. Connections without a measurable quota appear
+The panel uses OpenCode integration names and connection labels. Connections without a measurable quota appear
 below the meters and do not count as subscriptions.
 
 | Dark theme | Light theme |
@@ -35,28 +35,22 @@ below the meters and do not count as subscriptions.
 
 ### Install the Rune extension
 
-Use the server plugin **from this checkout** for the multi-account snapshot.
-The upstream npm package alone does not install this Rune extension.
+On **Windows, macOS or Linux**, extract the [universal Rune ZIP](https://github.com/Rwanbt/opencode-quota/releases)
+into a permanent folder and run `node install.mjs` there with Node.js 24 and npm.
+See [profile selection, installation and rollback](docs/readme/rune-install.md).
+Requires Rune contract 1.16 or later. The panel is in French.
 
-1. Run `pnpm install --frozen-lockfile` and `pnpm build` in the repository.
-2. Add the absolute path of this checkout to `plugins` in OpenCode's
-   `opencode.jsonc`, replacing any previous quota plugin entry.
-3. Enable [background quota refresh](docs/readme/gui-integration.md#p1-opt-in-background-warming-for-desktopweb).
-4. Copy the entire `rune/opencode-quota` directory into Rune's user plugins
-   directory. On Linux, run these commands from the repository root:
-
-   ```sh
-   target="${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode/plugins"
-   mkdir -p "$target"
-   cp -R rune/opencode-quota "$target/"
-   ```
-
-5. Open Rune, enable **OpenCode Quota** when prompted, then open a session.
-   The extension requires Rune plugin contract 1.16 or later. Its interface is in French.
+To build the ZIP from source on Linux with Node.js 24, pnpm 11 and zip, run
+`pnpm install --frozen-lockfile`, `pnpm build`, then `bash scripts/pack-rune.sh`.
+The archive appears in `package-artifacts/`.
 
 Connect each subscription in OpenCode. The panel reads the server's cached
-quotas; **Relire** rereads that cache without contacting providers directly.
-The server sends account numbers instead of login names or credential IDs.
+quotas; **Actualiser** requests a fresh server pass (limited to once per 30 seconds).
+The panel discovers connected integrations on each read. OAuth profiles can
+reuse a compatible quota adapter through the provider and OAuth method metadata.
+Unknown integrations stay visible even when no quota API is available. Each card
+shows the observation age and warns when a refresh fails.
+The panel RPC includes display labels. The anonymous snapshot omits those labels.
 Availability depends on each provider's quota API.
 
 ---

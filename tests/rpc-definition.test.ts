@@ -33,7 +33,7 @@ async function expectRejected(schema: StandardSchema, value: unknown, message: s
 const methods = QuotaRpc.methods;
 
 describe("quota RPC definition", () => {
-  it("defines the plain RPC id, no events and five methods", () => {
+  it("defines the plain RPC id, no events and seven methods", () => {
     expect(QUOTA_RPC_ID).toBe("slkiser.opencode-quota");
     expect(QuotaRpc.id).toBe(QUOTA_RPC_ID);
     expect(QuotaRpc.events).toEqual({});
@@ -42,6 +42,8 @@ describe("quota RPC definition", () => {
       "footer",
       "writeExport",
       "command",
+      "panel",
+      "refresh",
       "snapshot",
     ]);
   });

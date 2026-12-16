@@ -9,6 +9,8 @@ import { writeJsonAtomic } from "./atomic-json.js";
 import type { RuntimeContextRootHints } from "./config-file-utils.js";
 import { sanitizeDisplayText } from "./display-sanitize.js";
 import { formatQuotaRows } from "./format.js";
+import { discoverGuiAccounts, namePanel } from "./gui-accounts.js";
+import { guiIssue } from "./gui-background-refresh.js";
 import { type GuiQuotaSnapshot, toGuiQuotaSnapshot } from "./gui-snapshot.js";
 import {
   BUNDLED_MAINTAINER_ANNOUNCEMENTS,
@@ -53,6 +55,7 @@ import type { QuotaToastConfig } from "./types.js";
 
 /** Where the surfaces read settings, provider ids and the session model from. */
 export type QuotaSurfaceHost = {
+  catalog?: Pick<import("@opencode/plugin").Plugin.Context, "integration" | "provider">;
   client: QuotaRuntimeClient;
   roots: RuntimeContextRootHints;
   resolveSessionMeta: (sessionID: string) => Promise<QuotaSessionModelContext>;
@@ -456,7 +459,10 @@ export async function writeQuotaExportIfEnabled(host: QuotaSurfaceHost): Promise
 }
 
 /** Read-only snapshot for GUI clients: cached data only, never a provider refresh. */
-export async function getGuiQuotaSnapshot(host: QuotaSurfaceHost): Promise<GuiQuotaSnapshot> {
+export async function getGuiQuotaSnapshot(
+  host: QuotaSurfaceHost,
+  panel = false,
+): Promise<GuiQuotaSnapshot> {
   const runtime = await resolveQuotaRuntimeContext({
     client: host.client,
     roots: host.roots,
@@ -469,16 +475,30 @@ export async function getGuiQuotaSnapshot(host: QuotaSurfaceHost): Promise<GuiQu
       providers: {},
     };
   }
-  const enabled = runtime.config.enabledProviders;
-  const providers =
-    enabled === "auto"
-      ? runtime.providers
-      : runtime.providers.filter((provider) => enabled.includes(provider.id));
+  const catalog = await discoverGuiAccounts(
+    host.catalog,
+    runtime.providers,
+    runtime.config.enabledProviders,
+  );
+  const providers = catalog.providers.filter(
+    (p) => catalog.enabled === "auto" || catalog.enabled.includes(p.id),
+  );
   const cached = await buildQuotaExport({
     providers,
-    ctx: createExportProviderContext(runtime),
+    ctx: { ...createExportProviderContext(runtime), gui: true },
     ttlMs: runtime.config.minIntervalMs,
     fromCache: true,
   });
-  return toGuiQuotaSnapshot(cached);
+  const snapshot = toGuiQuotaSnapshot(cached);
+  for (const [id, p] of Object.entries(snapshot.providers)) {
+    const issue = guiIssue(host, id);
+    if (issue) p.issue = issue;
+    if (p.fetchedAt !== undefined && snapshot.generatedAt - p.fetchedAt >= 86400) {
+      p.windows = [];
+      p.status = "unavailable";
+      p.issue = "unavailable";
+    }
+  }
+  if (panel) namePanel(snapshot, cached, catalog.accounts);
+  return snapshot;
 }

@@ -116,6 +116,20 @@ export const QuotaRpc = {
       }),
       output: schema<QuotaRpcCommandOutput>(checkOutput),
     },
+    panel: {
+      input: schema<{ refresh: boolean }>((value) =>
+        isObject(value) && Object.keys(value).length === 1 && typeof value.refresh === "boolean"
+          ? null
+          : "expected refresh boolean",
+      ),
+      output: schema<QuotaRpcSnapshotOutput>(checkOutput),
+    },
+    refresh: {
+      input: schema<QuotaRpcSnapshotInput>((value) =>
+        isObject(value) && Object.keys(value).length === 0 ? null : "input must be an empty object",
+      ),
+      output: schema<QuotaRpcSnapshotOutput>(checkOutput),
+    },
     snapshot: {
       input: schema<QuotaRpcSnapshotInput>((value) =>
         isObject(value) && Object.keys(value).length === 0 ? null : "input must be an empty object",

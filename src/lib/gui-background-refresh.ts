@@ -1,4 +1,6 @@
+import { discoverGuiAccounts } from "./gui-accounts.js";
 import { createExportProviderContext } from "./quota-export.js";
+import { quotaFailure } from "./quota-failure.js";
 import { collectConcreteEnabledProviderIds } from "./quota-render-data.js";
 import { resolveQuotaRuntimeContext } from "./quota-runtime-context.js";
 import { fetchQuotaProviderResult } from "./quota-state.js";
@@ -10,38 +12,98 @@ const MAX_PROVIDERS = 32;
 
 type Outcome = { intervalMs: number; failed: boolean };
 
-/** Server-side refresh only. Never invoked from snapshot(), hover, or a tool. */
-export async function warmGuiQuotaCache(host: QuotaSurfaceHost): Promise<Outcome> {
+type Retry = { issue: ReturnType<typeof quotaFailure>; attempts: number; next: number };
+type RefreshState = {
+  retries: Map<string, Retry>;
+  running?: Promise<Outcome>;
+  manualAfter: number;
+  cursor?: number;
+};
+const states = new WeakMap<QuotaSurfaceHost, RefreshState>();
+export function guiIssue(host: QuotaSurfaceHost, id: string) {
+  return states.get(host)?.retries.get(id)?.issue;
+}
+export function resetGuiRetries(host: QuotaSurfaceHost) {
+  states.get(host)?.retries.clear();
+}
+
+export async function warmGuiQuotaCache(host: QuotaSurfaceHost, manual = false): Promise<Outcome> {
+  let state = states.get(host);
+  if (!state) {
+    state = { retries: new Map(), manualAfter: 0 };
+    states.set(host, state);
+  }
+  if (state.running) return state.running;
+  if (manual && Date.now() < state.manualAfter)
+    return { intervalMs: MIN_INTERVAL_MS, failed: false };
+  if (manual) state.manualAfter = Date.now() + 30000;
+  state.running = runPass(host, state, manual);
+  try {
+    return await state.running;
+  } finally {
+    state.running = undefined;
+  }
+}
+
+async function runPass(
+  host: QuotaSurfaceHost,
+  state: RefreshState,
+  manual: boolean,
+): Promise<Outcome> {
   const runtime = await resolveQuotaRuntimeContext({
     client: host.client,
     roots: host.roots,
     configureTelemetry: false,
   });
   const intervalMs = Math.max(MIN_INTERVAL_MS, runtime.config.minIntervalMs);
-  if (!runtime.config.enabled || !runtime.config.guiBackgroundRefresh.enabled) {
+  if (!runtime.config.enabled || (!manual && !runtime.config.guiBackgroundRefresh.enabled)) {
     return { intervalMs, failed: false };
   }
-  const ctx = createExportProviderContext(runtime);
+  const ctx = { ...createExportProviderContext(runtime), gui: true };
+  const catalog = await discoverGuiAccounts(
+    host.catalog,
+    runtime.providers,
+    runtime.config.enabledProviders,
+  );
   const eligible = await collectConcreteEnabledProviderIds({
-    providers: runtime.providers,
+    providers: catalog.providers,
     ctx,
-    enabledProviders: runtime.config.enabledProviders,
+    enabledProviders: catalog.enabled,
   });
-  let failed = eligible.length > MAX_PROVIDERS;
-  for (const provider of runtime.providers
-    .filter((item) => eligible.includes(item.id))
-    .slice(0, MAX_PROVIDERS)) {
+
+  for (const id of state.retries.keys()) if (!eligible.includes(id)) state.retries.delete(id);
+  let failed = false;
+  const ready = catalog.providers.filter((item) => eligible.includes(item.id));
+  const start = (state.cursor ?? 0) % Math.max(1, ready.length);
+  state.cursor = ready.length > MAX_PROVIDERS ? start + MAX_PROVIDERS : 0;
+  for (const provider of [...ready.slice(start), ...ready.slice(0, start)].slice(
+    0,
+    MAX_PROVIDERS,
+  )) {
+    const previous = state.retries.get(provider.id);
+    if (!manual && previous && previous.next > Date.now()) continue;
+    let issue: Retry["issue"] | undefined;
     try {
       const result = await fetchQuotaProviderResult({
         provider,
         ctx,
-        ttlMs: intervalMs,
+        ttlMs: manual ? 0 : intervalMs,
       });
-      if (result.errors.length > 0) failed = true;
+      if (result.errors.length) issue = quotaFailure(result.errors[0].message);
     } catch {
-      // Provider errors can include auth tokens or account metadata; never log them.
-      failed = true;
+      issue = "unavailable";
     }
+    if (!issue) {
+      state.retries.delete(provider.id);
+      continue;
+    }
+    failed = true;
+    const attempts = Math.min((previous?.attempts ?? 0) + 1, 4);
+    state.retries.set(provider.id, {
+      issue,
+      attempts,
+      next: Date.now() + intervalMs * 2 ** (attempts - 1),
+    });
   }
   return { intervalMs, failed };
 }
