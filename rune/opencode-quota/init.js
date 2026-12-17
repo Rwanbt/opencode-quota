@@ -118,7 +118,7 @@ function section(card, now, width, tone) {
       ui.text(`${card.used} % utilisés`, micro, { color: "text-faint" }),
     ]),
     ui.text((card.warning ? `${card.warning} · ` : "") + updated, micro, {
-      color: card.warning || age > 600 ? "status-warning" : "text-faint",
+      color: card.warning || age > 600 ? "text-muted" : "text-faint",
     }),
     ui.col(
       { w: "full", radius: 6, fill: "bg-base", border: "border-base", borderWidth: 0.5, pad: 0.5 },
