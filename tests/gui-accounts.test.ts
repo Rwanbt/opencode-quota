@@ -131,4 +131,142 @@ describe("OpenCode integration discovery", () => {
       "west · Team 1",
     ]);
   });
+
+  it("binds key-shaped profile pointers through the adapter resolver", async () => {
+    const pointer = JSON.stringify({
+      claudeAccount: true,
+      profileId: "personal",
+      profileName: "Personnel",
+      identity: "pin",
+    });
+    const credentials = [
+      {
+        integrationId: "anthropic",
+        id: "cred_profile_0",
+        label: "Anthropic - Perso",
+        registered: true,
+        method: "key" as const,
+        value: { type: "key", key: pointer },
+      },
+    ];
+    const integration = createFakeIntegration(credentials);
+    const catalog = {
+      provider: {
+        list: async () => ({
+          data: [{ id: "anthropic", integrationID: "anthropic", name: "Anthropic", package: "p" }],
+        }),
+      },
+      integration: {
+        ...integration,
+        list: async () => ({
+          data: [
+            {
+              id: "anthropic",
+              name: "Anthropic",
+              methods: [],
+              connections: [
+                {
+                  type: "credential",
+                  id: "cred_profile_0",
+                  label: "Anthropic - Perso",
+                  method: "key",
+                },
+              ],
+            },
+          ],
+        }),
+      },
+    };
+    const fetch = vi.fn(async () => ({ entries: [], errors: [], attempted: true }));
+    const resolve = vi.fn(async (row: any) => ({
+      ...row,
+      value: {
+        type: "oauth",
+        access: "profile-token",
+        expires: Date.now() + 60_000,
+        methodID: "claude-code",
+      },
+    }));
+    const adapter: QuotaProvider = {
+      id: "anthropic",
+      guiOAuth: true,
+      guiKeyCredential: {
+        matches: (row) => typeof row.value.key === "string",
+        resolve,
+      },
+      fetch,
+      isAvailable: async () => true,
+    };
+    const { accounts, providers } = await discoverGuiAccounts(catalog as never, [adapter], "auto");
+    expect(accounts).toHaveLength(1);
+    expect(accounts[0]?.bound).toBeDefined();
+    expect(providers.map((p) => p.id)).not.toContain("anthropic");
+    const bound = providers.find((p) => p.id === accounts[0]?.bound)!;
+    await bound.fetch({} as never);
+    expect(resolve).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const passed = (fetch.mock.calls[0] as any)[0].guiCredential;
+    expect(passed.integrationId).toBe("anthropic");
+    expect(passed.value).toEqual({
+      type: "oauth",
+      access: "profile-token",
+      expires: expect.any(Number),
+      methodID: "claude-code",
+    });
+
+    resolve.mockRejectedValueOnce(new Error("Claude profile sign-in required"));
+    const failed = await bound.fetch({} as never);
+    expect(failed.errors).toEqual([
+      { label: "anthropic", message: "Claude profile sign-in required" },
+    ]);
+  });
+
+  it("leaves non-profile key connections unbound", async () => {
+    const credentials = [
+      {
+        integrationId: "anthropic",
+        id: "cred_api_key",
+        label: "API key",
+        registered: true,
+        method: "key" as const,
+        value: { type: "key", key: "sk-ant-api-key" },
+      },
+    ];
+    const integration = createFakeIntegration(credentials);
+    const catalog = {
+      provider: {
+        list: async () => ({
+          data: [{ id: "anthropic", integrationID: "anthropic", name: "Anthropic", package: "p" }],
+        }),
+      },
+      integration: {
+        ...integration,
+        list: async () => ({
+          data: [
+            {
+              id: "anthropic",
+              name: "Anthropic",
+              methods: [],
+              connections: [
+                { type: "credential", id: "cred_api_key", label: "API key", method: "key" },
+              ],
+            },
+          ],
+        }),
+      },
+    };
+    const adapter: QuotaProvider = {
+      id: "anthropic",
+      guiOAuth: true,
+      guiKeyCredential: {
+        matches: (row) => typeof row.value.key === "string" && row.value.key.startsWith("{"),
+        resolve: async () => undefined,
+      },
+      fetch: async () => ({ entries: [], errors: [], attempted: true }),
+      isAvailable: async () => true,
+    };
+    const { accounts, providers } = await discoverGuiAccounts(catalog as never, [adapter], "auto");
+    expect(accounts[0]?.bound).toBeUndefined();
+    expect(providers.map((p) => p.id)).toContain("anthropic");
+  });
 });

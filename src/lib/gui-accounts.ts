@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
 import type { QuotaProvider } from "./entries.js";
 import type { GuiQuotaSnapshot } from "./gui-snapshot.js";
-import { credentialRowForSlot, scrubCredentialErrorText } from "./opencode-auth.js";
+import {
+  type CredentialRow,
+  credentialRowForSlot,
+  scrubCredentialErrorText,
+} from "./opencode-auth.js";
 import { getQuotaProviderDisplayLabel, getQuotaProviderRuntimeIds } from "./provider-metadata.js";
 import type { QuotaExport } from "./quota-export-types.js";
 import type { QuotaSurfaceHost } from "./quota-surface-data.js";
@@ -56,6 +60,52 @@ function adapterFor(
   return candidates.length === 1 ? candidates[0] : undefined;
 }
 
+type BoundRead = { row?: CredentialRow; error?: string };
+
+function scopedProviderId(adapter: QuotaProvider, info: Integration, login: Login): string {
+  return (
+    adapter.id +
+    "-" +
+    createHash("sha256")
+      .update(JSON.stringify([info.id, login.id]))
+      .digest("hex")
+      .slice(0, 24)
+  );
+}
+
+function createBoundProvider(
+  id: string,
+  adapter: QuotaProvider,
+  read: () => Promise<BoundRead>,
+): QuotaProvider {
+  return {
+    id,
+    isAvailable: async () => true,
+    cachePolicy: {
+      kind: "resolved-auth",
+      async resolveIdentity() {
+        const outcome = await read();
+        const access = outcome.row?.value.access;
+        if (typeof access !== "string" || !access.trim()) return null;
+        return deriveResolvedAuthIdentity({
+          providerId: id,
+          principal: { kind: "credential", value: access },
+        });
+      },
+    },
+    async fetch(ctx) {
+      const outcome = await read();
+      if (!outcome.row)
+        return {
+          attempted: true,
+          entries: [],
+          errors: [{ label: adapter.id, message: outcome.error ?? "OAuth login required" }],
+        };
+      return adapter.fetch({ ...ctx, gui: true, guiCredential: outcome.row });
+    },
+  };
+}
+
 function bindOAuth(
   catalog: Catalog,
   info: Integration,
@@ -63,14 +113,8 @@ function bindOAuth(
   adapter: QuotaProvider,
   methods?: string[],
 ): QuotaProvider {
-  const id =
-    adapter.id +
-    "-" +
-    createHash("sha256")
-      .update(JSON.stringify([info.id, login.id]))
-      .digest("hex")
-      .slice(0, 24);
-  async function read() {
+  const id = scopedProviderId(adapter, info, login);
+  async function read(): Promise<BoundRead> {
     const row = await credentialRowForSlot(
       catalog.integration,
       { connection: login, integrationId: info.id },
@@ -85,34 +129,49 @@ function bindOAuth(
       (typeof value.expires === "number" && value.expires <= Date.now()) ||
       (methods && !methods.includes(String(value.methodID)))
     )
-      return;
-    return { ...row, integrationId: adapter.id };
+      return { error: "OAuth login required" };
+    return { row: { ...row, integrationId: adapter.id } };
   }
-  return {
-    id,
-    isAvailable: async () => true,
-    cachePolicy: {
-      kind: "resolved-auth",
-      async resolveIdentity() {
-        const row = await read();
-        if (!row) return null;
-        return deriveResolvedAuthIdentity({
-          providerId: id,
-          principal: { kind: "credential", value: String(row.value.access) },
-        });
-      },
-    },
-    async fetch(ctx) {
-      const row = await read();
-      if (!row)
-        return {
-          attempted: true,
-          entries: [],
-          errors: [{ label: adapter.id, message: "OAuth login required" }],
-        };
-      return adapter.fetch({ ...ctx, gui: true, guiCredential: row });
-    },
-  };
+  return createBoundProvider(id, adapter, read);
+}
+
+function bindKeyProfile(
+  catalog: Catalog,
+  info: Integration,
+  login: Login,
+  adapter: QuotaProvider,
+): QuotaProvider {
+  const id = scopedProviderId(adapter, info, login);
+  const hook = adapter.guiKeyCredential;
+  async function read(): Promise<BoundRead> {
+    const row = await credentialRowForSlot(
+      catalog.integration,
+      { connection: login, integrationId: info.id },
+      ["key"],
+    );
+    if (row.resolveError) return { error: row.resolveError };
+    if (!hook?.matches(row)) return { error: "OAuth login required" };
+    try {
+      const resolved = await hook.resolve(row);
+      if (!resolved) return { error: "OAuth login required" };
+      if (resolved.resolveError) return { error: resolved.resolveError };
+      const value = resolved.value;
+      if (
+        value.type !== "oauth" ||
+        typeof value.access !== "string" ||
+        !value.access.trim() ||
+        (typeof value.expires === "number" && value.expires <= Date.now())
+      ) {
+        return { error: "OAuth login required" };
+      }
+      return { row: { ...resolved, integrationId: adapter.id } };
+    } catch (error) {
+      return {
+        error: scrubCredentialErrorText(error instanceof Error ? error.message : String(error)),
+      };
+    }
+  }
+  return createBoundProvider(id, adapter, read);
 }
 
 export async function discoverGuiAccounts(
@@ -164,11 +223,23 @@ export async function discoverGuiAccounts(
       accounts.push(item);
       if (c.type !== "credential") continue;
       item.source = c.id;
-      if (!match || c.method !== "oauth") continue;
+      if (!match) continue;
       const { adapter, methods } = match;
       if (selected !== "auto" && !selected.includes(adapter.id) && !selected.includes(info.id))
         continue;
-      const scoped = bindOAuth(catalog, info, c, adapter, methods);
+      let scoped: QuotaProvider | undefined;
+      if (c.method === "oauth") {
+        scoped = bindOAuth(catalog, info, c, adapter, methods);
+      } else if (c.method === "key" && adapter.guiKeyCredential) {
+        const row = await credentialRowForSlot(
+          catalog.integration,
+          { connection: c, integrationId: info.id },
+          ["key"],
+        );
+        if (!row.resolveError && adapter.guiKeyCredential.matches(row))
+          scoped = bindKeyProfile(catalog, info, c, adapter);
+      }
+      if (!scoped) continue;
       if (getQuotaProviderRuntimeIds(adapter.id).includes(info.id)) replacements.add(adapter.id);
       item.bound = scoped.id;
       providers.push(scoped);

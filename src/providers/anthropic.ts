@@ -11,6 +11,10 @@ import {
   queryAnthropicQuotaWithOAuth,
 } from "../lib/anthropic.js";
 import { resolveAnthropicOAuth } from "../lib/anthropic-auth.js";
+import {
+  parseClaudeAuthProfileKey,
+  resolveClaudeAuthProfileCredential,
+} from "../lib/claude-auth-profile.js";
 import { sanitizeDisplayText } from "../lib/display-sanitize.js";
 import type {
   QuotaProvider,
@@ -40,6 +44,23 @@ export function getAnthropicNoDataMessage(): string {
 export const anthropicProvider: QuotaProvider = {
   id: "anthropic",
   guiOAuth: true,
+  guiKeyCredential: {
+    matches: (row) => parseClaudeAuthProfileKey(row.value.key) !== undefined,
+    resolve: async (row) => {
+      const key = parseClaudeAuthProfileKey(row.value.key);
+      if (!key) return undefined;
+      const credential = await resolveClaudeAuthProfileCredential(key);
+      return {
+        ...row,
+        value: {
+          type: "oauth",
+          access: credential.accessToken,
+          expires: credential.expiresAt,
+          methodID: "claude-code",
+        },
+      };
+    },
+  },
 
   async isAvailable(ctx: QuotaProviderContext): Promise<boolean> {
     if (ctx.gui)

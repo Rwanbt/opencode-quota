@@ -1,3 +1,4 @@
+import type { CredentialRow } from "./opencode-auth.js";
 import type { QuotaProviderDefinition } from "./quota-providers.js";
 import type { QuotaTelemetryToken } from "./quota-telemetry.js";
 import type { ResolvedAuthIdentity } from "./resolved-auth-identity.js";
@@ -408,9 +409,18 @@ export type QuotaProviderCachePolicy =
       ) => Promise<ResolvedAuthIdentity | null>;
     };
 
+export interface QuotaProviderGuiKeyCredential {
+  /** Pure check on the stored key row; must not perform I/O. */
+  matches: (row: CredentialRow) => boolean;
+  /** Resolve a matching profile pointer into an OAuth-shaped credential row. */
+  resolve: (row: CredentialRow) => Promise<CredentialRow | undefined>;
+}
+
 export interface QuotaProvider {
   /** Accepts a single, explicitly bound OAuth connection from OpenCode. */
   guiOAuth?: boolean;
+  /** Resolves key-shaped profile pointers (e.g. opencode-claude-auth-v2 accounts). */
+  guiKeyCredential?: QuotaProviderGuiKeyCredential;
   /** Stable id used by config.enabledProviders */
   id: string;
 
