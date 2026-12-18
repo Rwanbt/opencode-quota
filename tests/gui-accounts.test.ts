@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { QuotaProvider } from "../src/lib/entries.js";
 import { discoverGuiAccounts, namePanel } from "../src/lib/gui-accounts.js";
 import { toGuiQuotaSnapshot } from "../src/lib/gui-snapshot.js";
+import { anthropicProvider } from "../src/providers/anthropic.js";
 import { createFakeIntegration } from "./helpers/fake-integration.js";
 
 function fixture() {
@@ -268,5 +269,119 @@ describe("OpenCode integration discovery", () => {
     const { accounts, providers } = await discoverGuiAccounts(catalog as never, [adapter], "auto");
     expect(accounts[0]?.bound).toBeUndefined();
     expect(providers.map((p) => p.id)).toContain("anthropic");
+  });
+
+  it("gives each Claude profile only its own provider so the header follows the session model", async () => {
+    const pointer = (profileId: string, profileName: string) =>
+      JSON.stringify({ claudeAccount: true, profileId, profileName, identity: "pin" });
+    const credentials = [
+      {
+        integrationId: "anthropic",
+        id: "cred_personal",
+        label: "Personnel",
+        registered: true,
+        method: "key" as const,
+        value: { type: "key", key: pointer("personal", "Personnel") },
+      },
+      {
+        integrationId: "anthropic",
+        id: "cred_work",
+        label: "Entreprise",
+        registered: true,
+        method: "key" as const,
+        value: { type: "key", key: pointer("work", "Entreprise") },
+      },
+    ];
+    const integration = createFakeIntegration(credentials);
+    const catalog = {
+      provider: {
+        list: async () => ({
+          data: [
+            { id: "anthropic", integrationID: "anthropic", name: "Anthropic", package: "p" },
+            {
+              id: "anthropic-profile-personal",
+              integrationID: "anthropic",
+              name: "Claude · Personnel",
+              canonical: "anthropic",
+              package: "p",
+            },
+            {
+              id: "anthropic-profile-work",
+              integrationID: "anthropic",
+              name: "Claude · Entreprise",
+              canonical: "anthropic",
+              package: "p",
+            },
+          ],
+        }),
+      },
+      integration: {
+        ...integration,
+        list: async () => ({
+          data: [
+            {
+              id: "anthropic",
+              name: "Claude",
+              methods: [],
+              connections: credentials.map((c) => ({
+                type: "credential",
+                id: c.id,
+                label: c.label,
+                method: "key",
+              })),
+            },
+          ],
+        }),
+      },
+    };
+    const { accounts } = await discoverGuiAccounts(catalog as never, [anthropicProvider], "auto");
+    expect(accounts.map((a) => a.providerIds)).toEqual([
+      ["anthropic-profile-personal"],
+      ["anthropic-profile-work"],
+    ]);
+    const raw = {
+      exportedAt: 100,
+      cacheAgeSeconds: 0,
+      providers: Object.fromEntries(
+        accounts.map((a, i) => [
+          a.bound,
+          {
+            status: "ok",
+            fetchedAt: 99,
+            entries: [
+              {
+                renderType: "percent",
+                percentRemaining: 70 - i * 10,
+                sourceId: credentials[i].id,
+                authority: "provider_reported",
+                resultType: "quota",
+              },
+            ],
+          },
+        ]),
+      ),
+    } as never;
+    const snapshot = toGuiQuotaSnapshot(raw);
+    namePanel(snapshot, raw, accounts);
+    const displays = Object.values(snapshot.providers).map((p) => p.windows[0].display);
+    expect(displays).toEqual([
+      {
+        name: "Claude · Personnel",
+        providers: ["anthropic-profile-personal", "anthropic"],
+        active: true,
+      },
+      {
+        name: "Claude · Entreprise",
+        providers: ["anthropic-profile-work"],
+        active: true,
+      },
+    ]);
+    // Rune's header picks the sole card whose providers include the session provider.
+    const select = (provider: string) =>
+      displays.filter((d) => d?.providers.includes(provider) && d.active);
+    expect(select("anthropic-profile-personal").map((d) => d?.name)).toEqual([
+      "Claude · Personnel",
+    ]);
+    expect(select("anthropic-profile-work").map((d) => d?.name)).toEqual(["Claude · Entreprise"]);
   });
 });

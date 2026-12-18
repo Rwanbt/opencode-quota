@@ -46,6 +46,12 @@ export const anthropicProvider: QuotaProvider = {
   guiOAuth: true,
   guiKeyCredential: {
     matches: (row) => parseClaudeAuthProfileKey(row.value.key) !== undefined,
+    providerIds: (row, linkedProviderIds) => {
+      const key = parseClaudeAuthProfileKey(row.value.key);
+      if (!key) return [];
+      const suffix = `-${key.profileId.toLowerCase()}`;
+      return linkedProviderIds.filter((id) => id.toLowerCase().endsWith(suffix));
+    },
     resolve: async (row) => {
       const key = parseClaudeAuthProfileKey(row.value.key);
       if (!key) return undefined;

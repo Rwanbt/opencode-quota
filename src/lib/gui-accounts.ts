@@ -21,6 +21,8 @@ type Account = {
   name: string;
   providers: string[];
   active: boolean;
+  /** Exclusive runtime provider ids owned by a key profile (e.g. Claude profile). */
+  providerIds?: string[];
   bound?: string;
 };
 const methodIds = (info: Integration) =>
@@ -236,8 +238,14 @@ export async function discoverGuiAccounts(
           { connection: c, integrationId: info.id },
           ["key"],
         );
-        if (!row.resolveError && adapter.guiKeyCredential.matches(row))
+        if (!row.resolveError && adapter.guiKeyCredential.matches(row)) {
+          const owned = adapter.guiKeyCredential.providerIds?.(
+            row,
+            linked.map((m) => m.id),
+          );
+          if (owned?.length) item.providerIds = [...new Set(owned)];
           scoped = bindKeyProfile(catalog, info, c, adapter);
+        }
       }
       if (!scoped) continue;
       if (getQuotaProviderRuntimeIds(adapter.id).includes(info.id)) replacements.add(adapter.id);
@@ -255,6 +263,7 @@ export async function discoverGuiAccounts(
 
 export function namePanel(snapshot: GuiQuotaSnapshot, cached: QuotaExport, accounts: Account[]) {
   const seen = new Set<Account>();
+  const claimed = new Set(accounts.flatMap((a) => a.providerIds ?? []));
   for (const [id, p] of Object.entries(snapshot.providers)) {
     const raw = cached.providers[id];
     const entries =
@@ -273,7 +282,13 @@ export function namePanel(snapshot: GuiQuotaSnapshot, cached: QuotaExport, accou
         (!source && candidates.length === 1 ? candidates[0] : undefined);
       if (match) {
         seen.add(match);
-        w.display = { name: match.name, providers: match.providers, active: match.active };
+        const owned = match.providerIds?.length ? match.providerIds : undefined;
+        // A profile owns only its own runtime provider; the base provider stays on the
+        // active login so the header can still pick a default account without ambiguity.
+        const providers = owned
+          ? [...owned, ...(match.active ? match.providers.filter((id) => !claimed.has(id)) : [])]
+          : match.providers;
+        w.display = { name: match.name, providers, active: owned ? true : match.active };
       } else {
         w.display = {
           name: getQuotaProviderDisplayLabel(id) + (w.account ? ` · ${w.account}` : ""),

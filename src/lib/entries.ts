@@ -414,6 +414,8 @@ export interface QuotaProviderGuiKeyCredential {
   matches: (row: CredentialRow) => boolean;
   /** Resolve a matching profile pointer into an OAuth-shaped credential row. */
   resolve: (row: CredentialRow) => Promise<CredentialRow | undefined>;
+  /** Runtime provider ids this key profile owns, chosen from OpenCode's linked models. */
+  providerIds?: (row: CredentialRow, linkedProviderIds: readonly string[]) => readonly string[];
 }
 
 export interface QuotaProvider {
