@@ -141,7 +141,9 @@ for (const dark of [true, false])
     slot.render(null, {});
     await Promise.all(pending);
     const header = slot.render(null, {});
-    assert.match(JSON.stringify(header), /Quota 70 %/);
+    const headerJson = JSON.stringify(header);
+    assert.match(headerJson, /70 %/);
+    assert.doesNotMatch(headerJson, /Quota 70 %/);
     header
       .flat(Infinity)
       .find((item) => item?.onPress)

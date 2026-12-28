@@ -221,7 +221,7 @@ module.exports = plugin.defineWindow((ctx) => {
         }),
       ];
       if (!props.compact)
-        children.push(ui.text(`Quota ${value}`, { size: 12, tabular: true, color: "text-muted" }));
+        children.push(ui.text(value, { size: 12, tabular: true, color: "text-muted" }));
       return ui.row({ align: "center" }, [
         ui.row(
           {
