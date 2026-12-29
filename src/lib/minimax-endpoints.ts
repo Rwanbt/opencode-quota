@@ -5,6 +5,8 @@ export interface MiniMaxQuotaEndpoint {
   label: string;
   apiBaseUrl: string;
   quotaUrl: string;
+  /** Older quota path kept as a fallback when the documented endpoint is unavailable. */
+  fallbackQuotaUrl?: string;
 }
 
 export const MINIMAX_QUOTA_ENDPOINTS: Readonly<
@@ -14,7 +16,9 @@ export const MINIMAX_QUOTA_ENDPOINTS: Readonly<
     id: "international",
     label: "MiniMax International",
     apiBaseUrl: "https://api.minimax.io",
-    quotaUrl: "https://api.minimax.io/v1/api/openplatform/coding_plan/remains",
+    // Official M Plan / Token Plan endpoint: reports used percentages directly.
+    quotaUrl: "https://api.minimax.io/backend/account/token_plan/remains_percent",
+    fallbackQuotaUrl: "https://api.minimax.io/v1/api/openplatform/coding_plan/remains",
   },
   china: {
     id: "china",

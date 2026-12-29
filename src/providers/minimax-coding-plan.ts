@@ -79,6 +79,9 @@ interface MiniMaxModelRemain {
   /** Provider-reported remaining percentage used by supported percentage-only responses. */
   current_interval_remaining_percent?: number;
   current_weekly_remaining_percent?: number;
+  /** Documented M Plan / Token Plan used percentages, formatted as strings such as "8%". */
+  current_interval_used_percent?: string;
+  current_weekly_used_percent?: string;
 }
 
 interface MiniMaxApiResponse {
@@ -111,7 +114,9 @@ const MINIMAX_WINDOW_SPECS: readonly MiniMaxWindowSpec[] = [
     getTotal: (model) => model.current_interval_total_count,
     getCount: (model) => model.current_interval_usage_count,
     getResetOffsetMs: (model) => model.remains_time,
-    getPercentRemaining: (model) => model.current_interval_remaining_percent,
+    getPercentRemaining: (model) =>
+      remainingFromUsedPercent(model.current_interval_used_percent) ??
+      model.current_interval_remaining_percent,
   },
   {
     window: "week",
@@ -121,12 +126,26 @@ const MINIMAX_WINDOW_SPECS: readonly MiniMaxWindowSpec[] = [
     getTotal: (model) => model.current_weekly_total_count,
     getCount: (model) => model.current_weekly_usage_count,
     getResetOffsetMs: (model) => model.weekly_remains_time,
-    getPercentRemaining: (model) => model.current_weekly_remaining_percent,
+    getPercentRemaining: (model) =>
+      remainingFromUsedPercent(model.current_weekly_used_percent) ??
+      model.current_weekly_remaining_percent,
   },
 ];
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
+}
+
+/**
+ * Parses the documented M Plan used-percentage string (for example "8%") and
+ * converts it to the remaining percentage used by the accounting core.
+ */
+function remainingFromUsedPercent(value: unknown): number | undefined {
+  if (typeof value !== "string") return undefined;
+  const match = /^\s*(-?\d+(?:\.\d+)?)\s*%\s*$/u.exec(value);
+  if (!match) return undefined;
+  const used = Number(match[1]);
+  return Number.isFinite(used) ? 100 - used : undefined;
 }
 
 /**
@@ -144,7 +163,8 @@ function isMiniMaxModelRecord(value: unknown): value is MiniMaxModelRemain {
     isFiniteNumber(v.current_interval_total_count) &&
     isFiniteNumber(v.current_interval_usage_count);
   const hasPercent = isFiniteNumber(v.current_interval_remaining_percent);
-  return hasCounts || hasPercent;
+  const hasUsedPercent = remainingFromUsedPercent(v.current_interval_used_percent) !== undefined;
+  return hasCounts || hasPercent || hasUsedPercent;
 }
 
 function roundPercent(value: number): number {
@@ -299,23 +319,14 @@ function selectCanonicalMiniMaxModel(
   );
 }
 
-/**
- * Fetch MiniMax Token Plan quota from the API.
- *
- * Parses usage for MiniMax Token Plan models returned by the selected endpoint.
- *
- * @param apiKey - MiniMax API key
- * @returns Quota entries on success, error on failure, or empty entries when
- *          the API returns successfully but no models have reportable quota.
- */
-export async function queryMiniMaxQuota(
+async function fetchMiniMaxQuotaAt(
+  quotaUrl: string,
   apiKey: string,
   options: { requestTimeoutMs?: number; endpoint?: MiniMaxQuotaEndpointId; label?: string } = {},
 ): Promise<QuotaProviderResult> {
   const endpointId = options.endpoint ?? "international";
-  const endpoint = getMiniMaxQuotaEndpoint(endpointId);
   try {
-    return await fetchWithTimeout(endpoint.quotaUrl, {
+    return await fetchWithTimeout(quotaUrl, {
       request: {
         method: "GET",
         headers: {
@@ -360,6 +371,28 @@ export async function queryMiniMaxQuota(
       sanitizeMiniMaxMessage(err instanceof Error ? err.message : String(err)),
     );
   }
+}
+
+/**
+ * Fetch MiniMax Token Plan / M Plan quota from the API.
+ *
+ * Parses usage for MiniMax models returned by the selected endpoint, falling
+ * back to the legacy quota path when the documented endpoint is unavailable.
+ *
+ * @param apiKey - MiniMax API key
+ * @returns Quota entries on success, error on failure, or empty entries when
+ *          the API returns successfully but no models have reportable quota.
+ */
+export async function queryMiniMaxQuota(
+  apiKey: string,
+  options: { requestTimeoutMs?: number; endpoint?: MiniMaxQuotaEndpointId; label?: string } = {},
+): Promise<QuotaProviderResult> {
+  const endpointId = options.endpoint ?? "international";
+  const endpoint = getMiniMaxQuotaEndpoint(endpointId);
+  const primary = await fetchMiniMaxQuotaAt(endpoint.quotaUrl, apiKey, options);
+  if (primary.errors.length === 0 || !endpoint.fallbackQuotaUrl) return primary;
+  const fallback = await fetchMiniMaxQuotaAt(endpoint.fallbackQuotaUrl, apiKey, options);
+  return fallback.errors.length === 0 ? fallback : primary;
 }
 
 type MiniMaxProviderSpec = {

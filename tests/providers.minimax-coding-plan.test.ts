@@ -419,13 +419,13 @@ describe("minimax-coding-plan provider", () => {
     });
   });
 
-  it("uses the international Coding Plan endpoint by default", async () => {
+  it("uses the documented international M Plan remains endpoint by default", async () => {
     mockMiniMaxHttpSuccess([createCodingPlanModel()]);
 
     await queryMiniMaxQuota("intl-key");
 
     expect(mocks.fetchWithTimeout).toHaveBeenCalledWith(
-      "https://api.minimax.io/v1/api/openplatform/coding_plan/remains",
+      "https://api.minimax.io/backend/account/token_plan/remains_percent",
       expect.objectContaining({
         request: expect.objectContaining({
           headers: expect.objectContaining({ Authorization: "Bearer intl-key" }),
@@ -434,6 +434,74 @@ describe("minimax-coding-plan provider", () => {
         consume: expect.any(Function),
       }),
     );
+  });
+
+  it("parses documented used-percentage strings from the M Plan endpoint", async () => {
+    mockMiniMaxAuthConfigured();
+    mockMiniMaxHttpSuccess([
+      {
+        model_name: "general",
+        current_interval_total_count: -1,
+        current_interval_usage_count: -1,
+        remains_time: 18_000_000,
+        current_weekly_total_count: -1,
+        current_weekly_usage_count: -1,
+        weekly_remains_time: 602_000_000,
+        current_interval_used_percent: "0%",
+        current_interval_total_percent: "100%",
+        current_weekly_used_percent: "3%",
+        current_weekly_total_percent: "100%",
+      },
+    ]);
+
+    const out = await runProviderFetch();
+
+    expectAttemptedWithNoErrors(out);
+    expect(visibleEntries(out.entries, "minimax-coding-plan")).toMatchObject([
+      {
+        name: "minimax-token-plan-5h",
+        percentRemaining: 100,
+        semantic: { metric: { kind: "window", window: "five_hour" } },
+      },
+      {
+        name: "minimax-token-plan-week",
+        percentRemaining: 97,
+        semantic: { metric: { kind: "window", window: "week" } },
+      },
+    ]);
+    expect(out.entries.every((entry) => !("basis" in entry))).toBe(true);
+  });
+
+  it("falls back to the legacy international endpoint when the M Plan endpoint fails", async () => {
+    mockMiniMaxAuthConfigured();
+    mocks.fetchResponse.mockResolvedValueOnce({
+      ok: false,
+      status: 404,
+      text: async () => "not found",
+    });
+    mockMiniMaxHttpSuccess([
+      createCodingPlanModel({
+        model_name: "general",
+        current_interval_total_count: 0,
+        current_interval_usage_count: 0,
+        current_weekly_total_count: 0,
+        current_weekly_usage_count: 0,
+        current_interval_remaining_percent: 86,
+        current_weekly_remaining_percent: 90,
+      }),
+    ]);
+
+    const out = await runProviderFetch();
+
+    expectAttemptedWithNoErrors(out);
+    expect(mocks.fetchWithTimeout).toHaveBeenLastCalledWith(
+      "https://api.minimax.io/v1/api/openplatform/coding_plan/remains",
+      expect.anything(),
+    );
+    expect(visibleEntries(out.entries, "minimax-coding-plan")).toMatchObject([
+      { percentRemaining: 86 },
+      { percentRemaining: 90 },
+    ]);
   });
 
   it("accepts international general rows and excludes video quota", async () => {
